@@ -44,8 +44,10 @@ armazenamento da guia ativa e reabre a base; enquanto isso, a guia fica marcada 
 **Credenciais.** Cada perfil grava a sessão na partição `persist:perfil-<base>-<usuário>`.
 "Limpar credenciais" (Configuração › base) fecha as guias da base, apaga as partições dos
 perfis e as senhas salvas, e mantém os usuários. Excluir a base também apaga essas
-partições. Pensado para notebooks compartilhados: quando um colaborador sai, nada dele fica
-na máquina.
+partições. As duas ações apagam todas as partições `perfil-<base>-*` gravadas no disco, não só
+as dos usuários atuais. Excluir um usuário da tabela e salvar fecha as guias dele e apaga a
+partição dele. Pensado para notebooks compartilhados: quando um colaborador sai, nada dele
+fica na máquina (`tests/e2e/sessoes.spec.ts`).
 
 **Acesso expirado.** Depois do envio automático de usuário ou senha, o preload da guia
 observa a página por 15 s. Se aparecer a mensagem "Usuário expirou.", o app apaga o usuário
@@ -184,7 +186,7 @@ Rodada de 2026-12-11 (Linux, Electron 45.7.0):
 | --- | --- |
 | Typecheck | Sem erro |
 | Unidade (14 arquivos) | 108 de 108 aprovados |
-| Tela (7 arquivos) | 38 de 38 aprovados. Os 3 casos de `tests/e2e/login.spec.ts` que reprovavam procuravam a pergunta antiga de salvar senha; foram ajustados à confirmação atual ("Salvar senha?"). |
+| Tela (8 arquivos) | 40 de 40 aprovados. Os 3 casos de `tests/e2e/login.spec.ts` que reprovavam procuravam a pergunta antiga de salvar senha; foram ajustados à confirmação atual ("Salvar senha?"). |
 
 Conferências manuais:
 

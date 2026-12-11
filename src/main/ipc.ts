@@ -64,7 +64,12 @@ export function registrarIpcDaConfiguracao({ janela, repo, guias, logoUrl }: Dep
   tratar(janela, 'cofreDisponivel', () => cofre.disponivel());
   tratar(janela, 'salvarBase', async (entrada) => {
     try {
+      const id = (entrada as EntradaDeBase | null)?.id;
+      const antes = (typeof id === 'string' && repo.obter(id)?.usuarios.map((u) => u.id)) || [];
       const base = await repo.salvar(entrada as EntradaDeBase);
+      // Usuário excluído do cadastro não deixa a sessão do Sankhya gravada neste computador.
+      const removidos = antes.filter((u) => !base.usuarios.some((b) => b.id === u));
+      if (removidos.length) await guias.limparSessoesDosPerfis(base.id, removidos);
       avisarBases();
       return { ok: true, base: paraTela(base, logoUrl(base.id)) };
     } catch (erro) {

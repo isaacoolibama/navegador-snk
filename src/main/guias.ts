@@ -1,5 +1,7 @@
-import { session, shell, WebContentsView, type BrowserWindow, type Session } from 'electron';
+import { app, session, shell, WebContentsView, type BrowserWindow, type Session } from 'electron';
 import { randomUUID } from 'node:crypto';
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { RepositorioDeBases } from './dados/repositorio.ts';
 import type { GuiaParaTela } from './dados/modelo.ts';
 import { registrar } from './log.ts';
@@ -222,14 +224,21 @@ export class GerenciadorDeGuias {
     for (const g of this.guias.filter((x) => x.baseId === baseId)) this.fechar(g.id);
   }
 
-  /** Fecha as guias da base e apaga cookies, cache e armazenamento das sessões dos perfis dela. */
+  /**
+   * Fecha as guias da base e apaga cookies, cache e armazenamento das sessões dos perfis dela,
+   * inclusive de usuários que já saíram do cadastro: as partições no disco também contam.
+   */
   async limparSessoesDaBase(baseId: string, usuarioIds: string[]): Promise<void> {
     this.fecharDaBase(baseId);
-    await Promise.all(usuarioIds.map(async (usuarioId) => {
-      const sessao = session.fromPartition(particaoDoPerfil(baseId, usuarioId));
-      await sessao.clearData();
-      await sessao.clearAuthCache();
-    }));
+    const noDisco = await perfisNoDisco(baseId);
+    await apagarSessoes(baseId, [...new Set([...usuarioIds, ...noDisco])]);
+  }
+
+  /** Usuários que saíram do cadastro: fecha as guias deles e apaga as sessões, sem mexer nos outros perfis. */
+  async limparSessoesDosPerfis(baseId: string, usuarioIds: string[]): Promise<void> {
+    const doPerfil = (g: Guia) => g.baseId === baseId && [g.usuarioId, g.usuarioSalvoId].some((id) => id && usuarioIds.includes(id));
+    for (const g of this.guias.filter(doPerfil)) this.fechar(g.id);
+    await apagarSessoes(baseId, usuarioIds);
   }
 
   proxima(passo: 1 | -1): void {
@@ -316,5 +325,26 @@ export class GerenciadorDeGuias {
       const topo = ALTURA_DA_BARRA + this.faixa;
       if (visivel) g.view.setBounds({ x: 0, y: topo, width: largura, height: Math.max(0, altura - topo) });
     }
+  }
+}
+
+async function apagarSessoes(baseId: string, usuarioIds: string[]): Promise<void> {
+  await Promise.all(usuarioIds.map(async (usuarioId) => {
+    const sessao = session.fromPartition(particaoDoPerfil(baseId, usuarioId));
+    await sessao.clearData();
+    await sessao.clearAuthCache();
+  }));
+}
+
+/** Perfis da base com partição gravada no disco (`Partitions/perfil-<base>-<usuário>`). */
+async function perfisNoDisco(baseId: string): Promise<string[]> {
+  const prefixo = particaoDoPerfil(baseId, '').replace(/^persist:/, '');
+  try {
+    const nomes = await readdir(join(app.getPath('userData'), 'Partitions'));
+    return nomes.filter((n) => n.startsWith(prefixo) && n.length > prefixo.length).map((n) => n.slice(prefixo.length));
+  } catch (erro) {
+    // Sem nenhuma sessão gravada ainda, a pasta não existe.
+    if ((erro as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw erro;
   }
 }

@@ -23,7 +23,7 @@ Primeira versão pública do Navegador SNK.
 - Usuários da base em tabela, com a coluna Login automático (marcar pede a senha; desmarcar
   apaga a senha salva).
 - "Limpar credenciais" na configuração da base apaga senhas e sessões do computador. Excluir
-  a base também apaga as sessões dela.
+  a base também apaga as sessões dela, e excluir um usuário apaga a sessão dele.
 - Acesso expirado no Sankhya ("Usuário expirou."): o app apaga o usuário salvo e a sessão, e
   o próximo login é manual.
 - Tela de carregamento ao limpar e reabrir uma base, sem voltar ao Início.
