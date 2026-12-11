@@ -1,7 +1,7 @@
 # Navegador SNK — documentação técnica
 
 > **Classificação:** Público · **Situação do conteúdo:** Vigente
-> **Documentação:** 0.1.0 · **Software:** 0.1.0 · **Atualizado:** 2026-12-11
+> **Documentação:** 1.0.0 · **Software:** 1.0.0 · **Atualizado:** 2026-12-11
 > **Fonte única de:** arquitetura, segurança, testes, publicação, interface e limitações
 
 ## 1. Decisão de plataforma

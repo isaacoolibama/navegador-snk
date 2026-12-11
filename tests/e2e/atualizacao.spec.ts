@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { abrirApp, pastaDeDados } from './apoio.ts';
+
+// A rotina do Electron novo sobe a versão sozinha: o teste acompanha o package.json.
+const VERSAO: string = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
 test('painel Atualização mostra a versão e diz que em desenvolvimento não atualiza', async () => {
   const { app, janela } = await abrirApp(await pastaDeDados());
@@ -7,7 +11,7 @@ test('painel Atualização mostra a versão e diz que em desenvolvimento não at
     await janela.getByRole('button', { name: 'Configuração' }).click();
     const m = janela.getByRole('dialog', { name: 'Configuração' });
     await m.getByRole('button', { name: 'Atualização' }).click();
-    await expect(m.getByText('0.1.0', { exact: true })).toBeVisible();
+    await expect(m.getByText(VERSAO, { exact: true })).toBeVisible();
     await expect(m.getByText('A atualização automática funciona apenas na versão instalada.')).toBeVisible();
     await expect(m.getByRole('button', { name: 'Buscar atualizações' })).toBeDisabled();
   } finally {
@@ -21,7 +25,7 @@ test('download em andamento aparece na barra e, pronto, pergunta se reinicia', a
     app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0]!.webContents.send('navegador:evento:atualizacao', s), situacao);
   try {
     const versao = janela.locator('#versao-app');
-    await expect(versao).toHaveText('Versão 0.1.0');
+    await expect(versao).toHaveText(`Versão ${VERSAO}`);
 
     await enviar({ estado: 'baixando', progresso: 45, versaoNova: '0.2.0' });
     await expect(versao).toHaveAttribute('data-estado', 'baixando');
@@ -55,7 +59,7 @@ test('o botão da versão abre a caixa da versão, e Esc fecha', async () => {
     const caixa = janela.getByRole('dialog', { name: 'Versão do Navegador SNK' });
     await expect(caixa).toBeVisible();
     await expect(caixa.getByText('Navegador SNK', { exact: true })).toBeVisible();
-    await expect(caixa.getByText('Versão 0.1.0', { exact: true })).toBeVisible();
+    await expect(caixa.getByText(`Versão ${VERSAO}`, { exact: true })).toBeVisible();
     // Em desenvolvimento não há atualização automática: a caixa diz isso em vez de procurar.
     await expect(caixa.getByText('A atualização automática funciona apenas na versão instalada.')).toBeVisible();
     await janela.keyboard.press('Escape');

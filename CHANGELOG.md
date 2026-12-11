@@ -1,13 +1,27 @@
 # Changelog
 
 > **Classificação:** Público · **Situação do conteúdo:** Vigente
-> **Documentação:** 0.1.0 · **Software:** 0.1.0 · **Atualizado:** 2026-12-11
+> **Documentação:** 1.0.0 · **Software:** 1.0.0 · **Atualizado:** 2026-12-11
 > **Fonte única de:** o histórico de versões
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões
 seguem [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-11
+
+Primeira versão estável. Publicada também para validar a atualização automática a partir da
+0.1.0 instalada.
+
+### Changed
+
+- Rotinas do GitHub (testes, publicação e Electron novo) com `actions/checkout@v7` e
+  `actions/setup-node@v7`, que rodam no Node 24; as versões anteriores usavam o Node 20,
+  descontinuado pelo GitHub.
+- Testes de tela leem a versão do app do `package.json`.
+
+## [0.1.0] - 2026-12-11
 
 Primeira versão pública do Navegador SNK.
 

@@ -12,7 +12,7 @@
 </p>
 
 > **Classificação:** Público · **Situação do conteúdo:** Vigente
-> **Documentação:** 0.1.0 · **Software:** 0.1.0 · **Atualizado:** 2026-12-11
+> **Documentação:** 1.0.0 · **Software:** 1.0.0 · **Atualizado:** 2026-12-11
 > **Fonte única de:** o que é o Navegador SNK, como instalar e como desenvolver
 
 O Navegador SNK é um aplicativo para Windows e Linux que reúne as bases Sankhya que você

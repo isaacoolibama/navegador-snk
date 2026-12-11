@@ -2,7 +2,7 @@
   "name": "navegador-snk",
   "productName": "navegador-snk",
   "desktopName": "navegador-snk.desktop",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Navegador de bases Sankhya com login automático, da AgitCode",
   "author": {
     "name": "AgitCode",
