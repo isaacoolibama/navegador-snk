@@ -1,0 +1,68 @@
+/* Azul do ícone do app nas superfícies e verde da AgitCode no destaque. */
+@font-face {
+  font-family: 'Inter';
+  src: url('fontes/InterVariable.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('fontes/JetBrainsMono-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --fundo: #101922;
+  --barra: #15212c;
+  --cartao: #192733;
+  --controle: #243744;
+  --controle-ativo: #354958;
+  --separador: #30414f;
+  --borda-forte: #3b4f5f;
+  --texto: #eff5f8;
+  --texto-2: #b1c0ce;
+  --texto-3: #94a7b7;
+  --destaque: #73d681;
+  --destaque-texto: #062a14;
+  --perigo: #ff6961;
+  --aviso: #ffd60a;
+  --veu: rgba(0, 0, 0, 0.45);
+  --sombra-folha: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 30px 70px rgba(0, 0, 0, 0.6);
+  --sombra-cartao: 0 3px 10px rgba(0, 0, 0, 0.12);
+  --sombra-guia: 0 1px 2px rgba(0, 0, 0, 0.35), 0 3px 10px rgba(0, 0, 0, 0.28);
+  --fundo-apresentacao: linear-gradient(115deg, #142538 12%, #1d3e4d 68%, #255849);
+  --texto-apresentacao: #f5fbff;
+  --texto-apresentacao-2: #c7dce4;
+
+  --fonte: 'Inter', system-ui, sans-serif;
+  --fonte-mono: 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+  --raio-pequeno: 6px;
+  --raio: 10px;
+  --raio-cartao: 12px;
+  --altura-barra: 44px;
+}
+
+/* O main informa o tema em uso (`data-tema`), que já considera a escolha da pessoa e o sistema. */
+:root[data-tema='claro'] {
+  color-scheme: light;
+  --fundo: #eef3f6;
+  --barra: #f8fafb;
+  --cartao: #ffffff;
+  --controle: #e8eff3;
+  --controle-ativo: #ffffff;
+  --separador: #d4dfe6;
+  --borda-forte: #c3d1db;
+  --texto: #192b39;
+  --texto-2: #485d6e;
+  --texto-3: #586d7c;
+  --destaque: #166b3c;
+  --destaque-texto: #ffffff;
+  --perigo: #d70015;
+  --aviso: #b25000;
+  --veu: rgba(0, 0, 0, 0.25);
+  --sombra-folha: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 30px 70px rgba(0, 0, 0, 0.25);
+  --sombra-cartao: 0 3px 10px rgba(26, 54, 75, 0.06);
+  --sombra-guia: 0 1px 2px rgba(26, 54, 75, 0.12), 0 3px 8px rgba(26, 54, 75, 0.10);
+}

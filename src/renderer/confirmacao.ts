@@ -1,0 +1,70 @@
+import { TEXTOS } from './textos.ts';
+import { mostrarAviso } from './faixa.ts';
+import { botao, el, novoId } from './utilidades.ts';
+
+export interface PedidoDeConfirmacao {
+  titulo: string;
+  texto: string;
+  botao: string;
+  cancelar?: string;
+  perigo?: boolean;
+  focarCancelar?: boolean;
+}
+
+/** Confirmação no padrão do macOS: título em pergunta, consequência e dois botões. Esc cancela. */
+export function confirmar(o: PedidoDeConfirmacao): Promise<boolean> {
+  return new Promise((resolver) => {
+    const anterior = document.activeElement as HTMLElement | null;
+    const camada = el('div', 'confirmacao');
+    const caixa = el('div', 'confirmacao__caixa');
+    const idTitulo = novoId('confirmacao-titulo');
+    const idTexto = novoId('confirmacao-texto');
+    caixa.setAttribute('role', 'alertdialog');
+    caixa.setAttribute('aria-modal', 'true');
+    caixa.setAttribute('aria-labelledby', idTitulo);
+    caixa.setAttribute('aria-describedby', idTexto);
+
+    const titulo = el('h2', 'confirmacao__titulo', o.titulo);
+    titulo.id = idTitulo;
+    const fim = (sim: boolean) => {
+      camada.remove();
+      anterior?.focus();
+      resolver(sim);
+    };
+    const nao = botao(o.cancelar ?? TEXTOS.configuracao.cancelar, 'botao', () => fim(false));
+    const ok = botao(o.botao, `botao ${o.perigo ? 'botao--perigo-cheio' : 'botao--principal'}`, () => fim(true));
+    const acoes = el('div', 'confirmacao__acoes');
+    acoes.append(nao, ok);
+    const descricao = el('p', 'confirmacao__texto', o.texto);
+    descricao.id = idTexto;
+    caixa.append(titulo, descricao, acoes);
+    camada.append(caixa);
+    camada.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        fim(false);
+      }
+    });
+    document.body.append(camada);
+    (o.perigo || o.focarCancelar ? nao : ok).focus();
+  });
+}
+
+export function ligarConfirmacaoDeSenha(): void {
+  const t = TEXTOS.login;
+  let fila = Promise.resolve();
+  window.navegador.aoPerguntarSenha((pedido) => {
+    fila = fila.then(async () => {
+      await window.navegador.confirmacaoAberta(true);
+      try {
+        const salvar = await confirmar({ titulo: t.salvarTitulo, texto: pedido.texto, botao: t.salvar, cancelar: t.agoraNao, focarCancelar: true });
+        await window.navegador.responderSenha(pedido.id, salvar);
+      } finally {
+        await window.navegador.confirmacaoAberta(false);
+      }
+    }).catch((erro: unknown) => {
+      console.error(erro);
+      mostrarAviso({ tipo: 'erro', texto: t.falhaConfirmacao });
+    });
+  });
+}

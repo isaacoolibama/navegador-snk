@@ -1,0 +1,256 @@
+import { app, BrowserWindow, dialog, Menu, nativeTheme, net, protocol, shell } from 'electron';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { NOME_DO_APP } from '../compartilhado/marca.ts';
+import { criarCofreDeTeste, criarCofreDoSistema } from './cofre.ts';
+import { fonteDoTema, gravarPreferencias, lerPreferencias, type Preferencias } from './dados/preferencias.ts';
+import type { Tema } from './dados/modelo.ts';
+import { RepositorioDeBases } from './dados/repositorio.ts';
+import { GerenciadorDeGuias } from './guias.ts';
+import { enviar, registrarIpcDaConfiguracao, registrarIpcDasGuias, tratar } from './ipc.ts';
+import { criarJanela, FUNDO_DA_JANELA, posicaoAtual } from './janela.ts';
+import { molduraDa, opcoesDaMoldura } from './moldura.ts';
+import { comandoDoApp, registrarNoSistema } from './integracaoLinux.ts';
+import { configurarLog, registrar } from './log.ts';
+import { registrarLogin } from './login.ts';
+import { Atualizador } from './atualizacao.ts';
+import { GerenciadorDoWebConnection } from './webconnection/gerenciador.ts';
+import { validarPastaDoWebConnection } from './webconnection/instalacao.ts';
+import { executarDeVerdade, procurarWebConnection } from './webconnection/processo.ts';
+import { homedir } from 'node:os';
+import { caminhoDoLogo } from './logos.ts';
+
+// NSNK_DADOS isola os dados (e as sessões) nos testes de tela.
+if (process.env.NSNK_DADOS) app.setPath('userData', process.env.NSNK_DADOS);
+const pasta = app.getPath('userData');
+// Raiz do projeto a partir de dist/main: vale para `electron .`, para o pacote e para os testes de tela.
+const raiz = join(__dirname, '..', '..');
+configurarLog(process.env.NSNK_DADOS ? join(pasta, 'logs') : app.getPath('logs'));
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'navegador-logo', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
+process.on('uncaughtException', (erro) => registrar('erro', 'Erro não tratado', erro));
+process.on('unhandledRejection', (erro) => registrar('erro', 'Promessa rejeitada sem tratamento', erro));
+
+function menuDeAtalhos(janela: BrowserWindow, guias: GerenciadorDeGuias, limparBase: () => Promise<void>): void {
+  const item = (accelerator: string, click: () => void) => ({ label: accelerator, accelerator, click });
+  const recarregar = () => void limparBase().catch((erro: unknown) => {
+    registrar('erro', 'Falha ao limpar os dados da base', erro);
+    enviar(janela, 'avisar', { tipo: 'erro', texto: 'Não foi possível limpar os dados e recarregar a base.' });
+  });
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: NOME_DO_APP,
+        submenu: [
+          item('CmdOrCtrl+T', () => guias.ativar(null)),
+          item('CmdOrCtrl+W', () => {
+            const id = guias.ativaId();
+            if (id) guias.fechar(id);
+          }),
+          item('Ctrl+Tab', () => guias.proxima(1)),
+          item('Ctrl+Shift+Tab', () => guias.proxima(-1)),
+          item('CmdOrCtrl+R', () => guias.guiaAtiva()?.view.webContents.reload()),
+          item('Ctrl+F5', recarregar),
+          item('Ctrl+Shift+F5', recarregar),
+          item('CmdOrCtrl+F', () => enviar(janela, 'buscar')),
+          item('CmdOrCtrl+,', () => enviar(janela, 'abrirConfiguracao', {})),
+          item('CmdOrCtrl+Shift+I', () => (guias.guiaAtiva()?.view.webContents ?? janela.webContents).toggleDevTools()),
+        ],
+      },
+    ]),
+  );
+  janela.setMenuBarVisibility(false);
+}
+
+/** Central oficial de downloads da Sankhya. Os endereços abertos pelo painel ficam aqui, nunca vêm da interface. */
+const CENTRAL_DE_DOWNLOADS_DA_SANKHYA = 'https://downloads.sankhya.com.br/';
+
+/** NSNK_SEM_WC desliga o Web Connection (testes de tela): os canais respondem "parado". */
+function ligarWebConnection(janela: BrowserWindow, prefs: Preferencias, persistir: () => Promise<void>): void {
+  const plataforma = process.platform === 'win32' ? 'win32' : 'linux';
+  const wc = process.env.NSNK_SEM_WC
+    ? null
+    : new GerenciadorDoWebConnection({
+        pastaDeDados: pasta,
+        home: homedir(),
+        plataforma,
+        buscar: fetch,
+        executar: executarDeVerdade,
+        procurarEmExecucao: () => procurarWebConnection(plataforma),
+        pastaEscolhida: () => prefs.pastaDoWebConnection ?? null,
+        registrar,
+      });
+  tratar(janela, 'wcDetalhes', () => wc?.detalhes() ?? { situacao: { estado: 'parado' }, pasta: null, versaoNova: null, propria: false });
+  tratar(janela, 'religarWc', () => wc?.religar());
+  tratar(janela, 'reinstalarWc', () => wc?.reinstalar());
+  const sistema = plataforma === 'win32' ? 'Windows' : 'Linux';
+  tratar(janela, 'wcInstaladorOficial', async () => {
+    const instalador = await wc?.instaladorOficial();
+    return instalador ? { versao: instalador.versao, sistema } : null;
+  });
+  tratar(janela, 'abrirDownloadOficial', async (qual) => {
+    if (qual === 'central') return shell.openExternal(CENTRAL_DE_DOWNLOADS_DA_SANKHYA);
+    if (qual !== 'instalador') throw new Error('Download desconhecido.');
+    const instalador = await wc?.instaladorOficial();
+    if (!instalador) throw new Error('Instalador oficial indisponível.');
+    return shell.openExternal(instalador.url);
+  });
+  tratar(janela, 'wcEscolherPasta', async () => {
+    const escolha = await dialog.showOpenDialog(janela, { title: 'Pasta do Web Connection', properties: ['openDirectory'] });
+    const indicada = escolha.filePaths[0];
+    if (escolha.canceled || !indicada) return { estado: 'cancelado' };
+    const pastaValida = await validarPastaDoWebConnection(plataforma, indicada);
+    if (!pastaValida) return { estado: 'invalida' };
+    prefs.pastaDoWebConnection = pastaValida;
+    await persistir();
+    if (wc && wc.situacao().estado !== 'ligado') void wc.religar();
+    return { estado: 'salva', pasta: pastaValida };
+  });
+  if (!wc) return;
+  wc.aoMudar((s) => enviar(janela, 'wc', s));
+  app.on('will-quit', () => wc.encerrarSeNosso());
+  void wc.iniciar();
+}
+
+/** Só o app instalado se atualiza; em desenvolvimento (ou NSNK_SEM_ATUALIZACAO) não procura. */
+function ligarAtualizacao(janela: BrowserWindow): void {
+  const ativa = app.isPackaged && !process.env.NSNK_SEM_ATUALIZACAO;
+  const atualizador = ativa
+    ? new Atualizador({ autoUpdater: (require('electron-updater') as typeof import('electron-updater')).autoUpdater, registrar, versaoAtual: app.getVersion() })
+    : null;
+  tratar(janela, 'atualizacao', () => ({ situacao: atualizador?.situacao() ?? { estado: 'atualizado', versao: app.getVersion() }, ativa }));
+  tratar(janela, 'procurarAtualizacao', () => atualizador?.procurarAgora());
+  tratar(janela, 'reiniciarParaAtualizar', () => atualizador?.reiniciar());
+  if (!atualizador) return;
+  atualizador.aoMudar((s) => enviar(janela, 'atualizacao', s));
+  atualizador.iniciar();
+}
+
+/** Linux: atalho e ícone na pasta do usuário, para a barra de título e o menu mostrarem o ícone. */
+function registrarNoLinux(): void {
+  if (process.platform !== 'linux' || process.env.NSNK_DADOS) return;
+  const comando = comandoDoApp({ appImage: process.env.APPIMAGE, semFuse: process.env.APPIMAGE_EXTRACT_AND_RUN === '1', executavel: process.execPath, empacotado: app.isPackaged, raiz });
+  registrarNoSistema(app.getPath('home'), join(raiz, 'dist/renderer/imagens/icone.png'), comando)
+    .then((gravou) => gravou && registrar('info', 'Atalho do navegador-snk registrado no sistema', { comando }))
+    .catch((erro: unknown) => registrar('aviso', 'Não foi possível registrar o atalho do navegador-snk no sistema', erro));
+}
+
+async function iniciar(): Promise<void> {
+  registrarNoLinux();
+  // Cofre de teste só com os dados isolados dos testes de tela; nunca no uso normal.
+  const cofre = process.env.NSNK_DADOS && process.env.NSNK_TESTE_COFRE === '1' ? criarCofreDeTeste() : criarCofreDoSistema();
+  const repo = new RepositorioDeBases(pasta, cofre);
+  const { avisoDeCorrompido } = await repo.carregar();
+  if (avisoDeCorrompido) registrar('aviso', 'bases.json ilegível guardado como .corrompido; começando vazio');
+  const prefs: Preferencias = await lerPreferencias(pasta);
+  nativeTheme.themeSource = fonteDoTema(prefs.tema);
+  let filaDePreferencias = Promise.resolve();
+  const persistirPreferencias = () => {
+    const operacao = filaDePreferencias.then(() => gravarPreferencias(pasta, prefs));
+    filaDePreferencias = operacao.catch((erro: unknown) => registrar('erro', 'Falha ao gravar preferências', erro));
+    return operacao;
+  };
+
+  protocol.handle('navegador-logo', (req) => {
+    const arquivo = new URL(req.url).hostname.replace(/[^a-z0-9.-]/gi, '');
+    return net.fetch(pathToFileURL(caminhoDoLogo(pasta, arquivo)).toString());
+  });
+  const logoUrl = (baseId: string) => {
+    const logo = repo.obter(baseId)?.logo;
+    return logo ? `navegador-logo://${logo}?v=${Date.now()}` : null;
+  };
+
+  const moldura = molduraDa(process.platform);
+  const temaResolvido = () => (nativeTheme.shouldUseDarkColors ? 'escuro' : 'claro');
+  const janela = criarJanela(raiz, prefs.janela, join(raiz, 'dist/renderer/imagens/icone.png'), moldura, temaResolvido());
+  const guias = new GerenciadorDeGuias(janela, repo, { preloadDaBase: join(raiz, 'dist/preload/base.cjs'), logoUrl });
+  registrarIpcDasGuias({ janela, repo, guias, logoUrl });
+  registrarIpcDaConfiguracao({ janela, repo, guias, logoUrl }, cofre);
+  const limparBase = registrarLogin({ janela, repo, guias, cofre });
+  let ultimaGuiaId: string | null = null;
+  guias.aoMudar((lista, ativa) => {
+    ultimaGuiaId = ativa ?? ultimaGuiaId;
+    const guia = lista.find((g) => g.id === ultimaGuiaId);
+    if (!guia) return;
+    const anterior = prefs.ultimoAcesso;
+    if (anterior?.baseId === guia.baseId && anterior.usuarioId === guia.usuarioId) return;
+    prefs.ultimoAcesso = { baseId: guia.baseId, usuarioId: guia.usuarioId };
+    void persistirPreferencias();
+  });
+  janela.webContents.once('did-finish-load', () => {
+    const acesso = prefs.ultimoAcesso;
+    const base = acesso && repo.obter(acesso.baseId);
+    if (!base) return;
+    const usuario = base.usuarios.find((u) => u.id === acesso.usuarioId);
+    try {
+      guias.abrir(base.id, usuario?.id ?? null);
+    } catch (erro) {
+      registrar('erro', 'Falha ao restaurar a última base', erro);
+    }
+  });
+  ligarWebConnection(janela, prefs, persistirPreferencias);
+  ligarAtualizacao(janela);
+  menuDeAtalhos(janela, guias, limparBase);
+  tratar(janela, 'temaAtual', () => prefs.tema);
+  tratar(janela, 'temaResolvido', temaResolvido);
+  tratar(janela, 'moldura', () => moldura);
+  nativeTheme.on('updated', () => {
+    const tema = temaResolvido();
+    janela.setBackgroundColor(FUNDO_DA_JANELA[tema]);
+    const sobreposicao = opcoesDaMoldura(moldura, tema).titleBarOverlay;
+    if (sobreposicao) janela.setTitleBarOverlay(sobreposicao);
+    enviar(janela, 'temaResolvido', tema);
+  });
+  tratar(janela, 'definirTema', async (tema) => {
+    if (tema !== 'sistema' && tema !== 'claro' && tema !== 'escuro') throw new Error('Tema inválido.');
+    prefs.tema = tema as Tema;
+    nativeTheme.themeSource = fonteDoTema(prefs.tema);
+    await persistirPreferencias();
+  });
+  if (avisoDeCorrompido) {
+    janela.webContents.once('did-finish-load', () =>
+      enviar(janela, 'avisar', {
+        tipo: 'aviso',
+        titulo: 'Cadastro de bases não pôde ser lido',
+        texto: 'O arquivo foi guardado com outro nome e o cadastro começou vazio.',
+      }),
+    );
+  }
+  let encerramento: 'normal' | 'gravando' | 'liberado' = 'normal';
+  const salvarPosicao = () => {
+    prefs.janela = posicaoAtual(janela);
+    void persistirPreferencias();
+  };
+  janela.on('close', () => {
+    if (encerramento === 'normal') salvarPosicao();
+  });
+  app.on('before-quit', (evento) => {
+    if (encerramento === 'liberado') return;
+    evento.preventDefault();
+    if (encerramento === 'gravando') return;
+    encerramento = 'gravando';
+    if (!janela.isDestroyed()) salvarPosicao();
+    void filaDePreferencias.then(() => {
+      encerramento = 'liberado';
+      app.quit();
+    });
+  });
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const [janela] = BrowserWindow.getAllWindows();
+    if (janela) {
+      if (janela.isMinimized()) janela.restore();
+      janela.focus();
+    }
+  });
+  app.on('window-all-closed', () => app.quit());
+  app.whenReady().then(iniciar).catch((erro: unknown) => {
+    registrar('erro', 'Falha ao iniciar o app', erro);
+    app.exit(1);
+  });
+}

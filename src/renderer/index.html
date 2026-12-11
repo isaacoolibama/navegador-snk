@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' navegador-logo: data: blob:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Navegador SNK</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="estilo.css" />
+  </head>
+  <body>
+    <header id="barra" class="barra">
+      <button type="button" class="acao casa" id="botao-inicio" aria-label="Início" aria-current="page" title="Início (Ctrl+T)">
+        <svg class="casa" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.2 8 2.5l5.5 4.7M4 6v7.5h3V10h2v3.5h3V6" /></svg>
+      </button>
+      <nav class="guias" role="tablist" aria-label="Guias abertas">
+        <div id="lista-de-guias" class="guias__lista"></div>
+      </nav>
+      <form id="busca" class="busca" hidden>
+        <input id="busca-texto" class="busca__campo" type="search" placeholder="Buscar na página" aria-label="Buscar na página" />
+      </form>
+      <div class="acoes">
+        <button type="button" class="versao" id="versao-app" hidden></button>
+        <button type="button" class="acao" id="botao-recarregar" aria-label="Limpar dados e recarregar base" title="Limpar cache, cookies e armazenamento da base (Ctrl+F5)" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 7A5.6 5.6 0 1 0 13 10.5M13.5 3.2V7H9.7" /></svg>
+        </button>
+        <span id="luz-wc"></span>
+        <button type="button" class="acao" id="botao-configuracao" aria-label="Configuração" title="Configuração (Ctrl+,)">
+          <svg class="engrenagem" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></svg>
+        </button>
+      </div>
+    </header>
+    <div id="faixa" hidden></div>
+    <main id="inicio" class="inicio"></main>
+    <div id="camada-modal"></div>
+    <div id="avisos" class="avisos" aria-live="polite"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

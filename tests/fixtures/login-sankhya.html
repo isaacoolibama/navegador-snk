@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Login de teste</title>
+</head>
+<body>
+<!--
+  Imitação da estrutura da tela de login do Sankhya Om 4.36 (mapeada em 10/12/2026):
+  componente <sankhya-login> com shadow DOM aberto, em duas etapas (usuário, depois senha),
+  campos #user e #password e botão submit "Prosseguir". Como no React, o valor só conta
+  quando chega por evento "input". Não copia código nem marcação da Sankhya.
+-->
+<sankhya-login></sankhya-login>
+<script>
+  window.__envios = 0;
+  window.__usuarioRecebido = '';
+  class LoginDeTeste extends HTMLElement {
+    connectedCallback() {
+      this.raiz = this.attachShadow({ mode: 'open' });
+      this.estado = { user: '', password: '' };
+      setTimeout(() => this.etapaUsuario(), 300);
+    }
+    etapaUsuario() {
+      this.raiz.innerHTML = '<form class="login-form"><input id="user" name="user" type="text"><span class="span-display"></span><button type="submit" class="account-btn">Prosseguir</button></form>';
+      this.ligar(() => {
+        if (!this.estado.user) return this.erro('Informe o usuário.');
+        window.__usuarioRecebido = this.estado.user;
+        setTimeout(() => this.etapaSenha(), 200);
+      });
+    }
+    etapaSenha() {
+      this.raiz.innerHTML = '<form class="login-form"><input type="email" id="user" name="user" style="display:none"><input id="password" name="password" type="password"><span class="span-display"></span><button type="submit" class="account-btn">Prosseguir</button></form>';
+      this.ligar(() => {
+        window.__envios += 1;
+        if (this.estado.password === 'certa') location.href = '/mge/system.jsp';
+        else this.erro('Usuário ou senha inválidos.');
+      });
+    }
+    ligar(aoEnviar) {
+      for (const i of this.raiz.querySelectorAll('input')) i.addEventListener('input', () => { this.estado[i.name] = i.value; });
+      this.raiz.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); aoEnviar(); });
+    }
+    erro(texto) {
+      this.raiz.querySelector('.span-display').textContent = texto;
+    }
+  }
+  customElements.define('sankhya-login', LoginDeTeste);
+</script>
+</body>
+</html>

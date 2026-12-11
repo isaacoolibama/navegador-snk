@@ -1,0 +1,63 @@
+name: electron-novo
+
+# Todo dia: se saiu Electron estável novo (Chromium novo), atualiza, testa e publica um patch.
+on:
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    outputs:
+      nova: ${{ steps.versoes.outputs.nova }}
+      tag: ${{ steps.publicar.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - id: versoes
+        run: |
+          atual=$(node -p "require('./package.json').devDependencies.electron")
+          ultima=$(npm view electron version)
+          echo "atual=$atual ultima=$ultima"
+          if [ "$(printf '%s\n%s\n' "$atual" "$ultima" | sort -V | tail -1)" != "$atual" ]; then
+            echo "nova=$ultima" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.versoes.outputs.nova
+        run: |
+          npm install --save-exact --save-dev "electron@${{ steps.versoes.outputs.nova }}"
+          npm test
+          npm run typecheck
+          npm run build
+          xvfb-run --auto-servernum npx playwright test
+        env:
+          NSNK_E2E_VISIVEL: '1'
+      - id: publicar
+        if: steps.versoes.outputs.nova
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "chore: Electron ${{ steps.versoes.outputs.nova }}"
+          tag=$(npm version patch -m "chore: versão %s")
+          git push --follow-tags
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - if: failure() && steps.versoes.outputs.nova
+        run: gh issue create --title "Electron ${{ steps.versoes.outputs.nova }} quebrou os testes" --body "Rodada ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  release:
+    needs: conferir
+    if: needs.conferir.outputs.tag
+    uses: ./.github/workflows/release.yml
+    with:
+      ref: ${{ needs.conferir.outputs.tag }}
+    secrets: inherit

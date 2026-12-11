@@ -1,0 +1,11 @@
+node_modules/
+dist/
+out/
+test-results/
+playwright-report/
+*.tmp.mjs
+
+# Instruções locais do assistente e ferramentas de agentes (não publicadas)
+CLAUDE.md
+.claude-flow/
+.swarm/

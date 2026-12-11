@@ -1,0 +1,40 @@
+name: release
+
+# Tag v* publica uma versão. A rotina do Electron novo chama este fluxo por workflow_call,
+# porque a tag criada com GITHUB_TOKEN não dispara outro fluxo.
+on:
+  push:
+    tags: ['v*']
+  workflow_call:
+    inputs:
+      ref:
+        description: Tag a publicar
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  testes:
+    uses: ./.github/workflows/ci.yml
+
+  pacotes:
+    needs: testes
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx electron-builder --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
