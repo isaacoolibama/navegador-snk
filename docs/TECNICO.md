@@ -122,7 +122,8 @@ trocada no mesmo caminho.
 | Permissões (câmera, microfone, notificação) | Negadas; só bases cadastradas acessam a rede local (Web Connection), a área de transferência e a tela cheia | `src/main/sessao.ts` |
 | Interface carregar código de fora | Content-Security-Policy só com arquivos do app | `src/renderer/index.html` |
 | Interface pedir para abrir endereço arbitrário | O principal só abre os dois endereços oficiais fixos | `abrirDownloadOficial` em `src/main/main.ts` |
-| Instalador do Web Connection adulterado | HTTPS do endereço oficial; tamanho e MD5 conferidos; arquivo que não confere é apagado | `src/main/webconnection/instalacao.ts` |
+| Instalador do Web Connection adulterado | HTTPS do endereço oficial; só o nome no padrão oficial e sem caminho; tamanho e MD5 (quando a ETag é MD5) conferidos; arquivo que não confere é apagado | `src/main/webconnection/instalacao.ts` |
+| Electron novo publicado sem revisão (`electron-novo.yml`) | Testes completos e `npm audit signatures` antes de publicar; o release recebe só o token padrão. Fica o risco de um Electron adulterado no npm chegar aos usuários sem revisão humana, aceito para manter o Chromium sempre atualizado | `.github/workflows/electron-novo.yml` |
 | Comandos com argumentos interpretados | Processos executados sem shell | `src/main/webconnection/processo.ts` |
 | Logo fora da pasta do app | Nome do logo só pode ser UUID | `src/main/logos.ts` |
 | Atualização falsa | Só do GitHub Releases do projeto, por HTTPS, com SHA-512 conferido | `src/main/atualizacao.ts` |

@@ -70,6 +70,10 @@ export async function baixar(
   pasta: string,
   aoProgredir: (fracao: number) => void,
 ): Promise<string> {
+  // O nome vem da listagem remota: só um nome simples, para nunca gravar fora de `pasta`.
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(arquivo.chave)) {
+    throw new DownloadInvalidoError('O instalador oficial do Web Connection tem um nome inesperado. Baixe-o pela central de downloads da Sankhya.');
+  }
   await mkdir(pasta, { recursive: true });
   const destino = join(pasta, arquivo.chave);
   const resposta = await buscar(url);

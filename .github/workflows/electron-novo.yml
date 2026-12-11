@@ -33,6 +33,8 @@ jobs:
       - if: steps.versoes.outputs.nova
         run: |
           npm install --save-exact --save-dev "electron@${{ steps.versoes.outputs.nova }}"
+          # Para se algum pacote instalado não tiver a assinatura do registro do npm.
+          npm audit signatures
           npm test
           npm run typecheck
           npm run build
@@ -60,4 +62,3 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       ref: ${{ needs.conferir.outputs.tag }}
-    secrets: inherit

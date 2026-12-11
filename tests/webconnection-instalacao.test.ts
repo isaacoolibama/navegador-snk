@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validarPastaDoWebConnection } from '../src/main/webconnection/instalacao.ts';
+import { baixar, validarPastaDoWebConnection } from '../src/main/webconnection/instalacao.ts';
 
 async function pasta(arquivo: string): Promise<string> {
   const raiz = await mkdtemp(join(tmpdir(), 'nsnk-pasta-'));
@@ -30,4 +30,16 @@ test('pasta sem o Web Connection é recusada', async () => {
   const raiz = await pasta('leia-me.txt');
   assert.equal(await validarPastaDoWebConnection('linux', raiz), null);
   assert.equal(await validarPastaDoWebConnection('win32', raiz), null);
+});
+
+test('download: recusa nome de arquivo que sairia da pasta, sem gravar nada', async () => {
+  const raiz = await mkdtemp(join(tmpdir(), 'nsnk-baixar-'));
+  const destino = join(raiz, 'baixados');
+  let buscou = false;
+  const buscar = (async () => { buscou = true; return new Response('x'); }) as typeof fetch;
+  for (const chave of ['../fora.exe', 'sub/dentro.exe', '.oculto.exe', '']) {
+    await assert.rejects(baixar(buscar, 'https://exemplo/x', { chave, tamanho: 1, etag: '' }, destino, () => {}));
+  }
+  assert.equal(buscou, false);
+  assert.deepEqual(await readdir(raiz), []);
 });
