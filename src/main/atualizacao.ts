@@ -80,7 +80,7 @@ export class Atualizador {
   private falhou(erro: Error): void {
     const semRede = SEM_REDE.test(erro.message);
     this.d.registrar(semRede ? 'aviso' : 'erro', 'Falha ao procurar atualização', erro);
-    this.mudar(semRede ? { estado: 'sem-conexao' } : { estado: 'erro', mensagem: 'Não foi possível consultar as versões no GitHub. Use Procurar agora mais tarde.' });
+    this.mudar(semRede ? { estado: 'sem-conexao' } : { estado: 'erro', mensagem: 'Não foi possível consultar novas versões. Tente novamente mais tarde.' });
   }
 
   private mudar(s: SituacaoDaAtualizacao): void {

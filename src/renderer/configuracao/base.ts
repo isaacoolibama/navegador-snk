@@ -2,7 +2,8 @@ import type { BaseParaTela, EntradaDeBase } from '../../main/dados/modelo.ts';
 import { MENSAGEM_ENDERECO_INVALIDO } from '../../main/dados/modelo.ts';
 import { logoDaBase } from '../inicio.ts';
 import { TEXTOS } from '../textos.ts';
-import { botao, el, novoId } from '../utilidades.ts';
+import { botao, el, iniciais, novoId } from '../utilidades.ts';
+import { icone } from '../icones.ts';
 import { LogoInvalidoError, processarLogo } from './logo.ts';
 import { interruptor, linhasDeUsuarios, type RascunhoDeUsuario } from './usuarios.ts';
 
@@ -20,6 +21,8 @@ export interface Rascunho {
   logoUrl: string | null;
   /** Ausente: mantém o logo; null: remove; bytes: logo novo. */
   logoPng?: Uint8Array | null;
+  /** Sigla do ícone como digitada; vazia usa as iniciais do nome. */
+  sigla: string;
   usuarios: RascunhoDeUsuario[];
 }
 
@@ -30,7 +33,7 @@ export interface ErrosPorCampo {
 }
 
 export function rascunhoDe(base?: BaseParaTela): Rascunho {
-  if (!base) return { nome: '', url: '', cor: '#0A84FF', borda: false, logoUrl: null, usuarios: [] };
+  if (!base) return { nome: '', url: '', cor: '#0A84FF', borda: false, logoUrl: null, sigla: '', usuarios: [] };
   return {
     id: base.id,
     nome: base.nome,
@@ -38,6 +41,7 @@ export function rascunhoDe(base?: BaseParaTela): Rascunho {
     cor: base.cor,
     borda: base.borda,
     logoUrl: base.logoUrl,
+    sigla: base.sigla ?? '',
     usuarios: base.usuarios.map((u) => ({
       chave: novoId('usuario'), id: u.id, nome: u.nome, temSenha: u.temSenha, senhaNova: '', salvarSenha: true, removerSenha: false, editandoSenha: false,
     })),
@@ -47,7 +51,7 @@ export function rascunhoDe(base?: BaseParaTela): Rascunho {
 /** O que conta como alteração: campos que seriam gravados. */
 export function assinatura(r: Rascunho): string {
   return JSON.stringify({
-    nome: r.nome, url: r.url, cor: r.cor, borda: r.borda, logo: r.logoPng === undefined ? 'mantem' : r.logoPng === null ? 'remove' : r.logoPng.length,
+    nome: r.nome, url: r.url, cor: r.cor, borda: r.borda, sigla: r.sigla.trim().toUpperCase(), logo: r.logoPng === undefined ? 'mantem' : r.logoPng === null ? 'remove' : r.logoPng.length,
     usuarios: r.usuarios.map((u) => [u.id ?? null, u.nome, u.salvarSenha ? u.senhaNova : '', u.removerSenha]),
   });
 }
@@ -58,6 +62,7 @@ export function paraEntrada(r: Rascunho): EntradaDeBase {
     url: r.url,
     cor: r.cor,
     borda: r.borda,
+    sigla: r.sigla.trim() ? r.sigla : null,
     usuarios: r.usuarios.map((u) => ({
       ...(u.id ? { id: u.id } : {}),
       nome: u.nome,
@@ -86,7 +91,8 @@ export interface ContextoDoFormulario {
   /** Campo de texto mudou: só o rodapé precisa saber. */
   aoMudar: () => void;
   /** Mudança de estrutura (usuário, logo, cor): o formulário é redesenhado. */
-  redesenhar: () => void;
+  /** Termina quando a tela nova está montada: só então dá para focar algo nela. */
+  redesenhar: () => Promise<void>;
 }
 
 function campo(rotulo: string, valor: string, erro: string | undefined, aoDigitar: (v: string) => void, extra: Partial<HTMLInputElement> = {}): HTMLElement {
@@ -128,7 +134,7 @@ function corLivre(r: Rascunho, ctx: ContextoDoFormulario): HTMLElement {
   entrada.value = r.cor.toLowerCase();
   entrada.addEventListener('change', () => {
     r.cor = entrada.value.toUpperCase();
-    ctx.redesenhar();
+    void ctx.redesenhar();
   });
   rotulo.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -156,7 +162,7 @@ function linhaDoLogo(r: Rascunho, ctx: ContextoDoFormulario): HTMLElement {
     try {
       r.logoPng = await processarLogo(f);
       r.logoUrl = URL.createObjectURL(new Blob([r.logoPng as BlobPart], { type: 'image/png' }));
-      ctx.redesenhar();
+      void ctx.redesenhar();
     } catch (e) {
       erro.textContent = e instanceof LogoInvalidoError ? e.message : TEXTOS.logo.ilegivel;
       erro.hidden = false;
@@ -164,11 +170,13 @@ function linhaDoLogo(r: Rascunho, ctx: ContextoDoFormulario): HTMLElement {
     }
   });
   acoes.append(botao(T.escolherImagem, 'botao botao--pequeno', () => arquivo.click()));
+  // Sem imagem, o ícone mostra a sigla: escolhida aqui ou, vazia, as iniciais do nome.
+  if (!r.logoUrl) acoes.append(campoDaSigla(r, ctx));
   if (r.logoUrl) {
     acoes.append(botao(T.removerImagem, 'botao botao--pequeno', () => {
       r.logoPng = null;
       r.logoUrl = null;
-      ctx.redesenhar();
+      void ctx.redesenhar();
     }));
   }
   const cores = el('div', 'cores');
@@ -177,7 +185,7 @@ function linhaDoLogo(r: Rascunho, ctx: ContextoDoFormulario): HTMLElement {
   for (const cor of CORES) {
     const b = botao('', 'cor', () => {
       r.cor = cor;
-      ctx.redesenhar();
+      void ctx.redesenhar();
     });
     b.style.background = cor;
     b.setAttribute('role', 'radio');
@@ -189,6 +197,25 @@ function linhaDoLogo(r: Rascunho, ctx: ContextoDoFormulario): HTMLElement {
   acoes.append(cores);
   linha.append(acoes, arquivo, erro);
   return linha;
+}
+
+function campoDaSigla(r: Rascunho, ctx: ContextoDoFormulario): HTMLElement {
+  const rotulo = el('label', 'sigla', T.sigla);
+  const entrada = el('input', 'linha__entrada sigla__entrada');
+  entrada.dataset.sigla = '';
+  entrada.maxLength = 3;
+  entrada.spellcheck = false;
+  entrada.autocomplete = 'off';
+  entrada.value = r.sigla;
+  entrada.placeholder = r.nome.trim() ? iniciais(r.nome) : '';
+  entrada.title = T.siglaDica;
+  entrada.setAttribute('aria-label', T.siglaRotulo);
+  entrada.addEventListener('input', () => {
+    r.sigla = entrada.value;
+    ctx.aoMudar();
+  });
+  rotulo.append(entrada);
+  return rotulo;
 }
 
 function linhaDaBorda(r: Rascunho, ctx: ContextoDoFormulario): HTMLElement {
@@ -206,7 +233,16 @@ export function cabecalhoDaBase(r: Rascunho): HTMLElement {
   const titulo = el('h2', 'cabecalho__titulo', r.nome || T.novaBaseTitulo);
   titulo.dataset.tituloDaBase = '';
   textos.append(titulo, el('small', 'cabecalho__dica', T.usuariosSalvos(r.usuarios.filter((u) => u.id).length)));
-  cab.append(logoDaBase({ logoUrl: r.logoUrl, cor: r.cor, nome: r.nome || '?' }, 'logo'), textos);
+  // Sem nome nem imagem, o quadro tracejado com + (o mesmo de Nova base) em vez de um "?".
+  let marca: HTMLElement;
+  const sigla = r.sigla.trim().toUpperCase() || null;
+  if (r.nome.trim() || r.logoUrl || sigla) {
+    marca = logoDaBase({ logoUrl: r.logoUrl, cor: r.cor, nome: r.nome, sigla }, 'logo');
+  } else {
+    marca = el('span', 'logo logo--mais');
+    marca.append(icone('mais'));
+  }
+  cab.append(marca, textos);
   return cab;
 }
 
@@ -218,6 +254,9 @@ export function formularioDaBase(r: Rascunho, ctx: ContextoDoFormulario): HTMLEl
       r.nome = v;
       const titulo = document.querySelector('[data-titulo-da-base]');
       if (titulo) titulo.textContent = v || T.novaBaseTitulo;
+      // A dica da sigla mostra as iniciais que valem enquanto ela está vazia.
+      const sigla = document.querySelector<HTMLInputElement>('[data-sigla]');
+      if (sigla) sigla.placeholder = v.trim() ? iniciais(v) : '';
       ctx.aoMudar();
     }),
     campo(T.endereco, r.url, ctx.erros.url, (v) => {

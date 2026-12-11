@@ -12,18 +12,20 @@ export interface OpcoesDeExecucao {
   cwd: string;
   /** Arquivo que recebe stdout e stderr; sem ele, a saída é descartada. */
   saida?: string;
+  /** Programa com janela que a pessoa usa (instalador). Sem isso, a janela é ocultada no Windows. */
+  visivel?: boolean;
 }
 
 export type Executar = (comando: string, args: string[], opcoes: OpcoesDeExecucao) => Processo;
 
 /** Executa sem shell (argumentos nunca são interpretados) e com a saída num arquivo. */
-export const executarDeVerdade: Executar = (comando, args, { cwd, saida }) => {
+export const executarDeVerdade: Executar = (comando, args, { cwd, saida, visivel }) => {
   let fd: number | 'ignore' = 'ignore';
   if (saida) {
     mkdirSync(dirname(saida), { recursive: true });
     fd = openSync(saida, 'a');
   }
-  const filho = spawn(comando, args, { cwd, stdio: ['ignore', fd, fd], windowsHide: true });
+  const filho = spawn(comando, args, { cwd, stdio: ['ignore', fd, fd], windowsHide: !visivel });
   const fim: ((c: number | null) => void)[] = [];
   let codigo: number | null | undefined;
   filho.on('exit', (c) => {

@@ -7,6 +7,11 @@ export function iniciais(nome: string): string {
   return letras.slice(0, 3).toUpperCase();
 }
 
+/** Texto do ícone sem imagem: a sigla escolhida ou, sem ela, as iniciais do nome. */
+export function textoDoIcone(nome: string, sigla: string | null): string {
+  return sigla || iniciais(nome);
+}
+
 /** Endereço sem esquema nem /mge/, para leitura. */
 export function enderecoCurto(url: string): string {
   return url.replace(/^https?:\/\//, '').replace(/\/mge\/?$/, '');

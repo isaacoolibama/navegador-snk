@@ -8,8 +8,8 @@ test('painel Atualização mostra a versão e diz que em desenvolvimento não at
     const m = janela.getByRole('dialog', { name: 'Configuração' });
     await m.getByRole('button', { name: 'Atualização' }).click();
     await expect(m.getByText('0.1.0', { exact: true })).toBeVisible();
-    await expect(m.getByText('A atualização automática só funciona no app instalado.')).toBeVisible();
-    await expect(m.getByRole('button', { name: 'Procurar agora' })).toBeDisabled();
+    await expect(m.getByText('A atualização automática funciona apenas na versão instalada.')).toBeVisible();
+    await expect(m.getByRole('button', { name: 'Buscar atualizações' })).toBeDisabled();
   } finally {
     await app.close();
   }
@@ -32,13 +32,35 @@ test('download em andamento aparece na barra e, pronto, pergunta se reinicia', a
     const pergunta = janela.getByRole('alertdialog', { name: 'Reiniciar para atualizar?' });
     await expect(pergunta).toBeVisible();
     await expect(pergunta.getByRole('button', { name: 'Reiniciar agora' })).toBeVisible();
+    // A pergunta surge sem a pessoa pedir: o foco fica em Depois para um Enter digitado na base não reiniciar o app.
+    await expect(pergunta.getByRole('button', { name: 'Depois' })).toBeFocused();
     await pergunta.getByRole('button', { name: 'Depois' }).click();
     await expect(pergunta).toBeHidden();
 
-    // Depois de adiar, a versão segue à vista e o clique pergunta de novo.
+    // Depois de adiar, a versão segue à vista e o clique abre a caixa da versão para reiniciar.
     await expect(versao).toHaveAttribute('data-estado', 'pronta');
     await versao.click();
-    await expect(pergunta).toBeVisible();
+    const caixa = janela.getByRole('dialog', { name: 'Versão do Navegador SNK' });
+    await expect(caixa).toBeVisible();
+    await expect(caixa.getByRole('button', { name: 'Reiniciar agora' })).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('o botão da versão abre a caixa da versão, e Esc fecha', async () => {
+  const { app, janela } = await abrirApp(await pastaDeDados());
+  try {
+    await janela.locator('#versao-app').click();
+    const caixa = janela.getByRole('dialog', { name: 'Versão do Navegador SNK' });
+    await expect(caixa).toBeVisible();
+    await expect(caixa.getByText('Navegador SNK', { exact: true })).toBeVisible();
+    await expect(caixa.getByText('Versão 0.1.0', { exact: true })).toBeVisible();
+    // Em desenvolvimento não há atualização automática: a caixa diz isso em vez de procurar.
+    await expect(caixa.getByText('A atualização automática funciona apenas na versão instalada.')).toBeVisible();
+    await janela.keyboard.press('Escape');
+    await expect(caixa).toBeHidden();
+    await expect(janela.getByRole('dialog', { name: 'Configuração' })).toHaveCount(0);
   } finally {
     await app.close();
   }

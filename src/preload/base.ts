@@ -18,6 +18,8 @@ interface DadosDoLogin {
 const LIMITE_MS = 15_000;
 const INTERVALO_MS = 150;
 const SELETOR_DE_LOGIN = 'sankhya-login';
+/** Mensagem do Sankhya para acesso bloqueado ou vencido. */
+const MENSAGEM_DE_EXPIRADO = /usu[aá]rio expirou/i;
 const definirValor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
 
 function raiz(): ShadowRoot | null {
@@ -62,6 +64,8 @@ function vigiarRecusa(login: ShadowRoot): () => void {
     ));
     if (!apareceuErro) return;
     parar();
+    // Acesso expirado não é senha errada: quem trata é vigiarExpiracao.
+    if (avisos.some((aviso) => MENSAGEM_DE_EXPIRADO.test(aviso.textContent ?? ''))) return;
     ipcRenderer.send('navegador:base:resultado', 'recusado');
   });
   const parar = () => {
@@ -71,6 +75,27 @@ function vigiarRecusa(login: ShadowRoot): () => void {
   const limite = setTimeout(parar, 10_000);
   observador.observe(login, { subtree: true, childList: true, characterData: true });
   return parar;
+}
+
+/**
+ * Acesso bloqueado no Sankhya: a tela mostra "Usuário expirou.". Depois de um envio automático,
+ * procura essa mensagem no componente de login e na página por alguns segundos.
+ */
+function vigiarExpiracao(login: ShadowRoot): void {
+  const expirou = () => MENSAGEM_DE_EXPIRADO.test(login.textContent ?? '') || MENSAGEM_DE_EXPIRADO.test(document.body?.innerText ?? '');
+  const observador = new MutationObserver(() => {
+    if (!expirou()) return;
+    parar();
+    ipcRenderer.send('navegador:base:expirado');
+  });
+  const parar = () => {
+    observador.disconnect();
+    clearTimeout(limite);
+  };
+  const limite = setTimeout(parar, 15_000);
+  const opcoes = { subtree: true, childList: true, characterData: true };
+  observador.observe(login, opcoes);
+  if (document.body) observador.observe(document.body, opcoes);
 }
 
 /** Escolha de usuário do AngularJS (loginMultiUser): marca o usuário do perfil e entra. */
@@ -151,6 +176,7 @@ async function entrar(componente: Element): Promise<void> {
     const usuario = campoVisivel('#user');
     if (usuario) {
       preencher(usuario, dados.usuario);
+      vigiarExpiracao(login);
       enviar();
     }
   }
@@ -159,6 +185,7 @@ async function entrar(componente: Element): Promise<void> {
   if (dados.senha) {
     preencher(senha, dados.senha);
     vigiarRecusa(login);
+    vigiarExpiracao(login);
     enviar();
     return;
   }

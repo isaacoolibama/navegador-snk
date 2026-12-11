@@ -44,7 +44,7 @@ test('abrir sem login automático abre uma guia nova a cada vez, para entrar com
     { id: 'b1', nome: 'Produção', url: base.url, cor: '#E11D48', usuarios: [{ id: 'u1', nome: 'MARIA' }] },
   ]));
   try {
-    const semLogin = janela.getByRole('button', { name: 'Abrir Produção sem login automático' });
+    const semLogin = janela.locator('.cartao[data-base-id="b1"]').getByRole('button', { name: 'Entrar com outro usuário' });
     await semLogin.click();
     await expect.poll(async () => (await guias(janela)).titulos.length).toBe(1);
     await janela.getByRole('button', { name: 'Início', exact: true }).click();
@@ -98,12 +98,37 @@ test('trocar o tema muda as cores e fica salvo', async () => {
   }
 });
 
-test('a barra não desenha botões de janela: no Linux quem desenha é o sistema', async () => {
+test('a barra não desenha botões de janela: quem desenha é o sistema', async () => {
   const { app, janela } = await abrirApp(await pastaDeDados());
   try {
-    await expect(janela.locator('html')).toHaveAttribute('data-moldura', 'sistema');
     await expect(janela.getByRole('button', { name: /^(Fechar|Minimizar|Maximizar)$/ })).toHaveCount(0);
     await expect(janela.getByRole('button', { name: 'Configuração', exact: true }).locator('svg.engrenagem')).toHaveCount(1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('modo lista: uma base por linha, sem estourar em 1280, e a escolha continua depois de redesenhar', async () => {
+  const bases: BaseDeTeste[] = Array.from({ length: 3 }, (_, i) => ({
+    id: `b${i}`, nome: `Base com nome bem comprido número ${i}`, url: `https://servidor-de-exemplo-${i}.exemplo.com.br/mge/`, cor: '#0A84FF',
+    usuarios: [{ id: `u${i}`, nome: 'USUARIO_COM_NOME_LONGO' }, { id: `v${i}`, nome: 'SUP' }],
+  }));
+  const { app, janela } = await abrirApp(await pastaDeDados(bases));
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 720));
+    const lista = janela.getByRole('button', { name: 'Lista', exact: true });
+    await expect(janela.getByRole('button', { name: 'Cartões', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await lista.click();
+    await expect(lista).toHaveAttribute('aria-pressed', 'true');
+    const medir = () => janela.evaluate(() => {
+      const raiz = document.getElementById('inicio')!;
+      const grade = raiz.querySelector<HTMLElement>('.grade')!;
+      const topos = [...grade.querySelectorAll<HTMLElement>('.cartao[data-base-id]')].map((c) => c.getBoundingClientRect().top);
+      return { lista: grade.classList.contains('grade--lista'), colunas: getComputedStyle(grade).gridTemplateColumns.split(' ').length, linhasDistintas: new Set(topos).size, estouro: raiz.scrollWidth > raiz.clientWidth };
+    });
+    expect(await medir()).toEqual({ lista: true, colunas: 1, linhasDistintas: 3, estouro: false });
+    await janela.reload();
+    await expect(janela.getByRole('button', { name: 'Lista', exact: true })).toHaveAttribute('aria-pressed', 'true');
   } finally {
     await app.close();
   }

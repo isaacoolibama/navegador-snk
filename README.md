@@ -45,7 +45,7 @@ O comando funciona no Ubuntu, Debian, Mint, Fedora, Arch, Manjaro, openSUSE e de
 - garante um cofre de senhas (KWallet ou Chaveiro do GNOME), para o login automático;
 - no Ubuntu 23.10 ou mais novo, libera o isolamento do app no AppArmor.
 
-Para remover (as bases cadastradas são mantidas):
+Para remover (apaga também as bases, as senhas e as sessões deste computador):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/isaacoolibama/navegador-snk/main/scripts/instalar-linux.sh | bash -s -- --remover
@@ -71,8 +71,9 @@ pacote `libfuse2` (ou `fuse2`, `fuse-libs`, conforme a distribuição).
 3. Aceite a licença e clique em **Instalar**. Não precisa de administrador.
 
 O instalador cria atalhos na área de trabalho e no menu Iniciar (pasta AgitCode). Para
-remover, use **Configurações › Aplicativos › Aplicativos instalados › Navegador SNK**; as
-bases cadastradas são mantidas.
+remover, use **Configurações › Aplicativos › Aplicativos instalados › Navegador SNK**; a
+desinstalação apaga também as bases, as senhas e as sessões deste computador. Atualizar não
+apaga nada.
 
 ### Atualizações
 
@@ -82,13 +83,16 @@ recusando, a versão nova entra no próximo início.
 
 ## Recursos
 
-- **Bases em cartões.** Cada base tem nome, endereço, cor ou logo próprio. Um clique no
-  usuário abre a base já autenticada; o botão de entrada do cartão abre uma guia nova sem
-  login automático, para entrar com outro usuário.
+- **Bases em cartões ou em lista.** Cada base tem nome, endereço, cor ou logo próprio. Um
+  clique no usuário abre a base já autenticada; "Entrar com outro usuário" abre uma guia nova
+  sem login automático. Cada guia mostra o usuário em uso.
 - **Login automático seguro.** As senhas ficam cifradas pelo cofre do sistema operacional
   (DPAPI no Windows, KWallet ou Chaveiro do GNOME no Linux) e só são entregues à página da
   própria base. Senha recusada não é repetida, para não bloquear o usuário no Sankhya.
 - **Sessões isoladas.** Cada perfil (base + usuário) tem cookies e armazenamento próprios.
+- **Pronto para notebooks compartilhados.** "Limpar credenciais" apaga senhas e sessões de
+  uma base. Se o Sankhya informar que o usuário expirou, o app apaga o usuário salvo e a
+  sessão sozinho, e o próximo colaborador entra com o próprio usuário.
 - **Web Connection gerenciado.** O app usa o Web Connection que já estiver rodando, inicia
   uma instalação existente (também numa pasta escolhida por você) ou baixa a versão oficial
   da Sankhya. O painel do Web Connection traz o instalador oficial e a

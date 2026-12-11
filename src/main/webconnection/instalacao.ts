@@ -50,7 +50,7 @@ export async function validarPastaDoWebConnection(plataforma: 'win32' | 'linux',
   return null;
 }
 
-/** Caminho do iniciador no Windows dentro da pasta do usuário (não conferido numa instalação real). */
+/** Caminho do iniciador no Windows: o instalador oficial extrai em %USERPROFILE%\\Sankhya web (InstallPath da configuração dele). */
 export function iniciadorDoWindows(home: string): string {
   return join(home, 'Sankhya web', 'Sankhya_web_connectionx64', 'executar', INICIADOR_DO_WINDOWS);
 }
@@ -90,9 +90,9 @@ export async function baixar(
   });
   try {
     await pipeline(Readable.fromWeb(resposta.body.pipeThrough(contar) as never), createWriteStream(destino));
-    if (recebido !== arquivo.tamanho) throw new DownloadInvalidoError('O download do Web Connection veio incompleto. Tente de novo.');
+    if (recebido !== arquivo.tamanho) throw new DownloadInvalidoError('O download do Web Connection ficou incompleto. Tente novamente.');
     if (/^[0-9a-f]{32}$/.test(arquivo.etag) && md5.digest('hex') !== arquivo.etag) {
-      throw new DownloadInvalidoError('O download do Web Connection veio corrompido. Tente de novo.');
+      throw new DownloadInvalidoError('O download do Web Connection está corrompido. Tente novamente.');
     }
     return destino;
   } catch (erro) {

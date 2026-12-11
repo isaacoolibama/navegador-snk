@@ -13,11 +13,21 @@ Primeira versão pública do Navegador SNK.
 
 ### Added
 
-- Início com um cartão por base (nome, endereço, cor ou logo, borda opcional na cor da base).
-  Um clique no usuário abre a base autenticada; o botão de entrada abre uma guia nova sem
-  login automático.
-- Guias por perfil (base + usuário), cada uma com sessão própria. A guia ativa fica em
-  relevo, e a borda das bases com destaque é fina.
+- Início com as bases em cartões ou em lista (nome, endereço, cor ou logo, borda opcional
+  na cor da base). Um clique no usuário abre a base autenticada; "Entrar com outro usuário",
+  no rodapé do cartão, abre uma guia nova sem login automático.
+- Guias por perfil (base + usuário), cada uma com sessão própria e o nome do usuário. A guia
+  ativa fica em relevo, e a borda das bases com destaque é fina.
+- Sigla do ícone da base: automática pelas iniciais do nome ou escrita à mão, até 3 letras ou
+  números.
+- Usuários da base em tabela, com a coluna Login automático (marcar pede a senha; desmarcar
+  apaga a senha salva).
+- "Limpar credenciais" na configuração da base apaga senhas e sessões do computador. Excluir
+  a base também apaga as sessões dela.
+- Acesso expirado no Sankhya ("Usuário expirou."): o app apaga o usuário salvo e a sessão, e
+  o próximo login é manual.
+- Tela de carregamento ao limpar e reabrir uma base, sem voltar ao Início.
+- Confirmações de salvar senha e de reiniciar aparecem sobre a tela da base.
 - Login automático com a senha cifrada pelo cofre do sistema. Senha recusada não é repetida
   e gera aviso com atalho para a configuração. Sem senha salva, o app oferece salvar a que a
   pessoa digitar. Sair da conta deixa a guia no login manual.
@@ -34,13 +44,18 @@ Primeira versão pública do Navegador SNK.
     segundo;
   - inicia a instalação existente ou a de uma pasta escolhida;
   - baixa e instala a versão oficial;
-  - mostra a situação na barra e no painel, com o instalador oficial e a central de
-    downloads da Sankhya.
+  - mostra a situação na barra e numa caixa aberta pelo ícone, sem passar pela
+    Configuração, com o instalador oficial e a central de downloads da Sankhya.
 - Atualização automática pelo GitHub Releases. A versão fica no topo, com o andamento do
-  download. Ao terminar, o app pergunta se pode reiniciar, e a instalação é silenciosa.
+  download; o clique abre uma caixa que procura versão nova e mostra o resultado. Ao terminar, o app pergunta se pode reiniciar, e a instalação é silenciosa.
   Recusando, a versão nova entra no próximo início.
+- Configuração, perguntas e caixas da barra abrem e fecham sem mostrar a tela inicial por um
+  instante, com entrada suave.
+- Notificação do sistema quando a versão nova fica pronta com o app em segundo plano; o
+  clique reinicia e conclui a atualização.
 - Instalador do Windows (NSIS) em português, com a marca, a página de licença, atalhos na
-  área de trabalho e no menu Iniciar e instalação sem administrador.
+  área de trabalho e no menu Iniciar e instalação sem administrador. A desinstalação apaga
+  bases, senhas e sessões; a atualização as mantém.
 - Instalador do Linux em um comando (`scripts/instalar-linux.sh`):
   - instala as bibliotecas que faltam e confere o SHA-512 da AppImage;
   - abre sem FUSE quando preciso;

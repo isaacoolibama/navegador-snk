@@ -2,7 +2,10 @@ import type { PedidoDeConfiguracao } from '../../compartilhado/api.ts';
 import type { BaseParaTela } from '../../main/dados/modelo.ts';
 import { validarEntradaDeBase } from '../../main/dados/modelo.ts';
 import { confirmar } from '../confirmacao.ts';
+import { mostrarAviso } from '../faixa.ts';
+import { fotoDaGuia, quadroPintado } from '../fundoDaGuia.ts';
 import { logoDaBase } from '../inicio.ts';
+import { icone } from '../icones.ts';
 import { TEXTOS } from '../textos.ts';
 import { botao, el } from '../utilidades.ts';
 import { painelAparencia, painelSobre } from './aparencia.ts';
@@ -118,7 +121,8 @@ function lateral(): HTMLElement {
   });
   preencher();
 
-  const mais = el('span', 'logo logo--mini logo--mais', '+');
+  const mais = el('span', 'logo logo--mini logo--mais');
+  mais.append(icone('mais'));
   const aplicativo = PAINEIS.map((p) =>
     itemLateral(p.rotulo, el('span', `icone icone--${p.painel}`), e.selecao.tipo === 'painel' && e.selecao.painel === p.painel, () => void irPara({ tipo: 'painel', painel: p.painel })),
   );
@@ -183,10 +187,33 @@ async function excluir(): Promise<void> {
   await desenhar();
 }
 
+/** Notebook compartilhado: apaga senhas e sessões da base, mantendo a base e os usuários. */
+async function limparCredenciais(): Promise<void> {
+  const e = estado!;
+  if (e.selecao.tipo !== 'base') return;
+  const base = e.bases.find((b) => b.id === (e.selecao as { id: string }).id);
+  if (!base || !(await podeSair())) return;
+  const ok = await confirmar({ titulo: T.limparCredenciaisTitulo(base.nome), texto: T.limparCredenciaisTexto, botao: T.limparCredenciaisBotao, perigo: true });
+  if (!ok) return;
+  try {
+    await window.navegador.limparCredenciais(base.id);
+  } catch (erro) {
+    console.error(erro);
+    mostrarAviso({ tipo: 'erro', texto: T.falhaAoLimpar(base.nome) });
+    return;
+  }
+  e.bases = await window.navegador.listarBases();
+  selecionar({ tipo: 'base', id: base.id });
+  await desenhar();
+  mostrarAviso({ tipo: 'info', texto: T.credenciaisLimpas(base.nome) });
+}
+
 function rodape(): HTMLElement {
   const e = estado!;
   const r = el('footer', 'rodape');
-  if (e.selecao.tipo === 'base') r.append(botao(T.excluir, 'botao botao--perigo', () => void excluir()));
+  if (e.selecao.tipo === 'base') {
+    r.append(botao(T.excluir, 'botao botao--perigo', () => void excluir()), botao(T.limparCredenciais, 'botao', () => void limparCredenciais()));
+  }
   if (e.falha) r.append(el('p', 'rodape__falha', e.falha));
   const cancelar = botao(T.cancelar, 'botao rodape__primeiro', () => {
     selecionar(e.selecao);
@@ -219,7 +246,12 @@ async function conteudo(): Promise<HTMLElement> {
   const r = e.rascunho!;
   cabecalho.append(cabecalhoDaBase(r), fechar);
   const corpo = el('div', 'corpo');
-  corpo.append(formularioDaBase(r, { cofre: e.cofre, erros: e.erros, aoMudar: atualizarRodape, redesenhar: () => void desenhar() }));
+  // O cabeçalho acompanha o nome e a cor enquanto a pessoa edita.
+  const aoMudar = () => {
+    atualizarRodape();
+    cabecalho.querySelector('.cabecalho__base')?.replaceWith(cabecalhoDaBase(r));
+  };
+  corpo.append(formularioDaBase(r, { cofre: e.cofre, erros: e.erros, aoMudar, redesenhar: desenhar }));
   secao.append(cabecalho, corpo, rodape());
   return secao;
 }
@@ -248,17 +280,19 @@ export async function abrirConfiguracao(pedido: PedidoDeConfiguracao = {}): Prom
     await irPara(selecaoInicial(pedido, estado.bases));
     return;
   }
-  const [captura, bases, cofre] = await Promise.all([window.navegador.modalAberto(true), window.navegador.listarBases(), window.navegador.cofreDisponivel()]);
+  const [nitida, bases, cofre] = await Promise.all([fotoDaGuia('fundo-captura fundo-captura--nitida'), window.navegador.listarBases(), window.navegador.cofreDisponivel()]);
   estado = { bases, cofre, selecao: { tipo: 'nova' }, rascunho: null, original: '', erros: { outros: [] }, falha: null, busca: '' };
   selecionar(selecaoInicial(pedido, bases));
 
   const raiz = camada();
-  if (captura) {
-    const fundo = el('img', 'fundo-captura');
-    fundo.id = 'fundo-captura';
-    fundo.alt = '';
-    fundo.src = captura;
-    raiz.append(fundo);
+  // Até a guia sair de cena, véu, folha e foto desfocada ficam transparentes atrás dela.
+  raiz.dataset.entrada = 'espera';
+  if (nitida) {
+    // A foto nítida casa com a guia; a desfocada aparece por cima dela, sem desfocar ao vivo.
+    const desfocada = nitida.cloneNode() as HTMLImageElement;
+    desfocada.className = 'fundo-captura';
+    desfocada.id = 'fundo-captura';
+    raiz.append(nitida, desfocada);
   }
   const veu = el('div', 'veu');
   veu.addEventListener('click', () => void fecharConfiguracao());
@@ -276,16 +310,25 @@ export async function abrirConfiguracao(pedido: PedidoDeConfiguracao = {}): Prom
   document.body.classList.add('com-modal');
   fundoInerte(true);
   await desenhar();
+  if (nitida) await quadroPintado();
+  await window.navegador.modalAberto(true);
+  raiz.dataset.entrada = 'ativa';
   folha.querySelector<HTMLInputElement>('.linha__entrada')?.focus();
 }
 
 export async function fecharConfiguracao(): Promise<void> {
   if (!estado || !(await podeSair())) return;
   estado = null;
-  camada().replaceChildren();
+  const raiz = camada();
+  const saindo = [...raiz.children];
   document.body.classList.remove('com-modal');
   fundoInerte(false);
+  // A guia volta antes de a foto sair, para a tela inicial não aparecer no meio.
   await window.navegador.modalAberto(false);
+  await quadroPintado();
+  // Só o que era deste modal: se ele já foi reaberto nesse meio-tempo, o novo fica.
+  for (const filho of saindo) filho.remove();
+  if (!estado) delete raiz.dataset.entrada;
   document.getElementById('botao-configuracao')?.focus();
 }
 

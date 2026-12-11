@@ -1,9 +1,10 @@
 import type { GuiaParaTela } from '../main/dados/modelo.ts';
 import { mostrarAviso } from './faixa.ts';
-import { iniciais } from './utilidades.ts';
+import { TEXTOS } from './textos.ts';
+import { el, textoDoIcone } from './utilidades.ts';
 
 /** Logo pequeno da guia: imagem da base ou iniciais sobre a cor. */
-export function logoPequeno(guia: Pick<GuiaParaTela, 'logoUrl' | 'cor' | 'nomeDaBase'>, classe: string): HTMLElement {
+export function logoPequeno(guia: Pick<GuiaParaTela, 'logoUrl' | 'cor' | 'nomeDaBase' | 'sigla'>, classe: string): HTMLElement {
   if (guia.logoUrl) {
     const img = document.createElement('img');
     img.className = classe;
@@ -14,14 +15,22 @@ export function logoPequeno(guia: Pick<GuiaParaTela, 'logoUrl' | 'cor' | 'nomeDa
   const span = document.createElement('span');
   span.className = classe;
   span.style.background = guia.cor;
-  span.textContent = iniciais(guia.nomeDaBase);
+  span.textContent = textoDoIcone(guia.nomeDaBase, guia.sigla);
   return span;
+}
+
+/** Enquanto a guia ativa é limpa e reaberta, cobre o Início com o andamento, no lugar da guia. */
+function mostrarTransicao(ativa: GuiaParaTela | undefined): void {
+  const transicao = document.getElementById('transicao')!;
+  transicao.hidden = !ativa?.limpando;
+  if (ativa?.limpando) transicao.querySelector('.transicao__texto')!.textContent = TEXTOS.login.limpando(ativa.nomeDaBase);
 }
 
 export function renderizarGuias(guias: GuiaParaTela[], ativaId: string | null): void {
   const lista = document.getElementById('lista-de-guias')!;
   const casa = document.getElementById('botao-inicio')!;
   document.getElementById('botao-recarregar')!.hidden = ativaId === null;
+  mostrarTransicao(guias.find((g) => g.id === ativaId));
   if (ativaId === null) casa.setAttribute('aria-current', 'page');
   else casa.removeAttribute('aria-current');
   lista.replaceChildren(
@@ -50,7 +59,9 @@ export function renderizarGuias(guias: GuiaParaTela[], ativaId: string | null): 
       titulo.className = 'guia__titulo';
       titulo.textContent = g.nomeDaBase;
 
-      botao.append(logoPequeno(g, 'guia__logo'), titulo, fechar);
+      // Duas guias da mesma base só se distinguem pelo usuário.
+      const usuario = g.nomeDoUsuario ? [el('span', 'guia__usuario', g.nomeDoUsuario)] : [];
+      botao.append(logoPequeno(g, 'guia__logo'), titulo, ...usuario, fechar);
       botao.addEventListener('click', () => void window.navegador.ativarGuia(g.id));
       botao.addEventListener('auxclick', (e) => {
         if (e.button === 1) void window.navegador.fecharGuia(g.id);
@@ -66,9 +77,6 @@ export function renderizarGuias(guias: GuiaParaTela[], ativaId: string | null): 
 }
 
 export function ligarBarra(): void {
-  void window.navegador.moldura().then((m) => {
-    document.documentElement.dataset.moldura = m;
-  });
   document.getElementById('botao-inicio')!.addEventListener('click', () => void window.navegador.irParaInicio());
   const recarregar = document.querySelector<HTMLButtonElement>('#botao-recarregar')!;
   recarregar.addEventListener('click', async () => {

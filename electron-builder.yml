@@ -1,5 +1,8 @@
 appId: br.com.agitcode.navegadorsnk
-productName: navegador-snk
+# Nome exibido nos instaladores. O app em execução usa o productName do package.json
+# (navegador-snk), que define a pasta de dados; executableName mantém o executável.
+productName: Navegador SNK
+executableName: navegador-snk
 copyright: Copyright © 2026 AgitCode. Desenvolvido por Isaac Oolibama.
 directories:
   output: out
@@ -18,7 +21,8 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: false
-  license: LICENSE
+  # Resumo em português seguido do texto oficial da GPL (tests/empacotamento.test.ts confere).
+  license: build/licenca.txt
   installerLanguages:
     - pt_BR
   language: '1046'
@@ -33,6 +37,9 @@ nsis:
   createStartMenuShortcut: true
   menuCategory: AgitCode
   runAfterFinish: true
+  # Desinstalar apaga bases, senhas, sessões e logs (%APPDATA%\navegador-snk); atualizar não apaga.
+  deleteAppDataOnUninstall: true
+  include: build/instalador.nsh
 linux:
   target: AppImage
   category: Development

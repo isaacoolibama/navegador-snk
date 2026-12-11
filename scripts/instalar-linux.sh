@@ -14,8 +14,8 @@
 #   6. Garante um cofre de senhas (gnome-keyring ou KWallet), sem o qual o app não guarda senhas.
 #   7. Cria o atalho no menu e abre o app.
 #
-# Opções: --sem-abrir (não abre o app no fim) e --remover (desinstala; mantém as bases
-# cadastradas em ~/.config/navegador-snk).
+# Opções: --sem-abrir (não abre o app no fim) e --remover (desinstala e apaga as bases, as
+# senhas, as sessões e o cache das atualizações).
 set -euo pipefail
 
 ORIGEM="${NSNK_ORIGEM:-https://github.com/isaacoolibama/navegador-snk/releases/latest/download}"
@@ -53,12 +53,13 @@ comoAdministrador() {
 if [ "$REMOVER" -eq 1 ]; then
   passo "Removendo o Navegador SNK"
   rm -f "$APP" "$ATALHO" "$ICONE"
+  rm -rf "${XDG_CONFIG_HOME:-$HOME/.config}/navegador-snk" "${XDG_CACHE_HOME:-$HOME/.cache}/navegador-snk-updater"
   if [ -f "$PERFIL_APPARMOR" ]; then
     comoAdministrador apparmor_parser -R "$PERFIL_APPARMOR" 2>/dev/null || true
     comoAdministrador rm -f "$PERFIL_APPARMOR"
   fi
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
-  echo "Navegador SNK removido. As bases cadastradas continuam em ~/.config/navegador-snk."
+  echo "Navegador SNK removido, com as bases, as senhas e as sessões deste computador."
   exit 0
 fi
 

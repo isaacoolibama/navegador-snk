@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarEndereco, paraTela, validarEntradaDeBase } from '../src/main/dados/modelo.ts';
+import { normalizarEndereco, normalizarSigla, paraTela, validarEntradaDeBase } from '../src/main/dados/modelo.ts';
 import type { Base, EntradaDeBase } from '../src/main/dados/modelo.ts';
 
 function urlDe(texto: string): string {
@@ -73,4 +73,22 @@ test('paraTela nunca expõe a senha cifrada', () => {
 test('paraTela leva a opção de borda', () => {
   const b = { id: 'b1', nome: 'Produção', url: 'https://erp.exemplo.com.br/mge/', cor: '#E11D48', borda: true, logo: null, usuarios: [] };
   assert.equal(paraTela(b, null).borda, true);
+});
+
+test('sigla do ícone: até 3 letras ou números, em maiúsculas; vazia volta ao automático', () => {
+  assert.equal(normalizarSigla('  pr1 '), 'PR1');
+  assert.equal(normalizarSigla('   '), null);
+  assert.deepEqual(validarEntradaDeBase(entrada({ sigla: 'hml' })), []);
+  assert.ok(validarEntradaDeBase(entrada({ sigla: 'PROD' })).includes('Use até 3 letras ou números na sigla.'));
+  assert.ok(validarEntradaDeBase(entrada({ sigla: 'P-1' })).includes('Use até 3 letras ou números na sigla.'));
+});
+
+test('paraTela leva a sigla manual, ou null quando é automática', () => {
+  const b = { id: 'b1', nome: 'Produção', url: 'https://erp.exemplo.com.br/mge/', cor: '#E11D48', borda: false, logo: null, usuarios: [] };
+  assert.equal(paraTela({ ...b, sigla: 'PRD' }, null).sigla, 'PRD');
+  assert.equal(paraTela(b, null).sigla, null);
+});
+
+test('sigla que não é texto é recusada', () => {
+  assert.ok(validarEntradaDeBase(entrada({ sigla: 12 as unknown as string })).includes('Use até 3 letras ou números na sigla.'));
 });

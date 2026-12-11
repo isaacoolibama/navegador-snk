@@ -1,5 +1,6 @@
 import { TEXTOS } from './textos.ts';
 import { mostrarAviso } from './faixa.ts';
+import { fotoDaGuia, quadroPintado } from './fundoDaGuia.ts';
 import { botao, el, novoId } from './utilidades.ts';
 
 export interface PedidoDeConfirmacao {
@@ -50,18 +51,35 @@ export function confirmar(o: PedidoDeConfirmacao): Promise<boolean> {
   });
 }
 
+/**
+ * Pergunta com a guia da base ao fundo: a guia sai de cena enquanto a pergunta está aberta e a
+ * captura dela ocupa o mesmo lugar, para a pessoa continuar vendo a tela do Sankhya.
+ */
+export async function confirmarSobreAGuia(o: PedidoDeConfirmacao): Promise<boolean> {
+  const fundo = await fotoDaGuia('confirmacao__fundo');
+  if (fundo) {
+    document.body.append(fundo);
+    await quadroPintado();
+  }
+  await window.navegador.confirmacaoAberta(true);
+  try {
+    return await confirmar(o);
+  } finally {
+    await window.navegador.confirmacaoAberta(false);
+    if (fundo) {
+      await quadroPintado();
+      fundo.remove();
+    }
+  }
+}
+
 export function ligarConfirmacaoDeSenha(): void {
   const t = TEXTOS.login;
   let fila = Promise.resolve();
   window.navegador.aoPerguntarSenha((pedido) => {
     fila = fila.then(async () => {
-      await window.navegador.confirmacaoAberta(true);
-      try {
-        const salvar = await confirmar({ titulo: t.salvarTitulo, texto: pedido.texto, botao: t.salvar, cancelar: t.agoraNao, focarCancelar: true });
-        await window.navegador.responderSenha(pedido.id, salvar);
-      } finally {
-        await window.navegador.confirmacaoAberta(false);
-      }
+      const salvar = await confirmarSobreAGuia({ titulo: t.salvarTitulo, texto: pedido.texto, botao: t.salvar, cancelar: t.agoraNao, focarCancelar: true });
+      await window.navegador.responderSenha(pedido.id, salvar);
     }).catch((erro: unknown) => {
       console.error(erro);
       mostrarAviso({ tipo: 'erro', texto: t.falhaConfirmacao });

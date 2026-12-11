@@ -40,6 +40,7 @@ test('barra: Início fora das guias e guia com o nome e a borda na cor da base',
     const guia = barra.getByRole('tab');
     await expect(guia).toHaveCount(1);
     await expect(guia.locator('.guia__titulo')).toHaveText('Produção');
+    await expect(guia.locator('.guia__usuario')).toHaveText('MARIA');
     await expect(guia).toHaveAttribute('title', 'Produção · MARIA');
     // Borda fina (1 px) na cor da base, suavizada; sem a sombra interna que dobrava a espessura.
     for (const lado of ['top', 'right', 'bottom', 'left']) {

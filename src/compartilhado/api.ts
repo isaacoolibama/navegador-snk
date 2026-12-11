@@ -5,8 +5,6 @@
 import type { BaseParaTela, EntradaDeBase, GuiaParaTela, SituacaoDaAtualizacao, SituacaoDoWc, Tema } from '../main/dados/modelo.ts';
 import type { DetalhesDoWc } from '../main/webconnection/gerenciador.ts';
 
-/** Quem desenha a moldura: o sistema (Linux) ou controles nativos sobre a barra (Windows). */
-export type Moldura = 'sistema' | 'sobreposta';
 
 export type ResultadoDoSalvar = { ok: true; base: BaseParaTela } | { ok: false; mensagens: string[] };
 
@@ -48,7 +46,6 @@ export interface ApiDoNavegador {
   fecharGuia(id: string): Promise<void>;
   limparERecarregarBase(): Promise<void>;
   irParaInicio(): Promise<void>;
-  moldura(): Promise<Moldura>;
   buscarNaPagina(texto: string, paraTras: boolean): Promise<void>;
   pararBusca(): Promise<void>;
   temaAtual(): Promise<Tema>;
@@ -59,12 +56,17 @@ export interface ApiDoNavegador {
   cofreDisponivel(): Promise<boolean>;
   salvarBase(entrada: EntradaDeBase): Promise<ResultadoDoSalvar>;
   excluirBase(id: string): Promise<void>;
-  /** Abrir devolve a captura da guia ativa (data URL) para o fundo do modal. */
-  modalAberto(aberto: boolean): Promise<string | null>;
+  /** Apaga as senhas salvas e as sessões da base e fecha as guias dela; mantém a base e os usuários. */
+  limparCredenciais(baseId: string): Promise<void>;
+  /** Foto da guia ativa (data URL) enquanto ela está à vista; null sem guia ou já escondida. */
+  capturarGuia(): Promise<string | null>;
+  /** A guia ativa sai de cena (a view fica acima do HTML) enquanto a Configuração está aberta. */
+  modalAberto(aberto: boolean): Promise<void>;
   aoAbrirConfiguracao(cb: (pedido: PedidoDeConfiguracao) => void): void;
   /** Faixa de aviso abaixo da barra: a guia desce essa altura. */
   alturaDaFaixa(altura: number): Promise<void>;
   responderSenha(id: string, salvar: boolean): Promise<void>;
+  /** A guia ativa sai de cena enquanto uma pergunta ou caixa da barra está aberta. */
   confirmacaoAberta(aberto: boolean): Promise<void>;
   aoAvisar(cb: (aviso: Aviso) => void): void;
   aoPerguntarSenha(cb: (p: PerguntaDeSenha) => void): void;

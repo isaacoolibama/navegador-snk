@@ -9,20 +9,21 @@ const LISTAGEM_URL = 'https://grfetvhg7pdl.compat.objectstorage.sa-saopaulo-1.or
 
 interface Falso {
   deps: DependenciasDoWc;
-  execucoes: { comando: string; args: string[]; cwd: string }[];
+  execucoes: { comando: string; args: string[]; cwd: string; visivel?: boolean }[];
   encerrados: number;
   logs: string[];
   ligar: () => void;
 }
 
 async function falso(
-  opcoes: { infoLigado?: boolean; rede?: 'falha' | 'ok'; arquivo?: Uint8Array; tamanhoNaListagem?: number; outroSubindoMs?: number; checagemFalha?: boolean; pastaDoOutro?: string; pastaEscolhida?: string } = {},
+  opcoes: { infoLigado?: boolean; rede?: 'falha' | 'ok'; arquivo?: Uint8Array; tamanhoNaListagem?: number; outroSubindoMs?: number; checagemFalha?: boolean; pastaDoOutro?: string; pastaEscolhida?: string; plataforma?: 'linux' | 'win32' } = {},
 ): Promise<Falso> {
   const raiz = await mkdtemp(join(tmpdir(), 'nsnk-wc-'));
   let ligado = opcoes.infoLigado ?? false;
   const f: Falso = { execucoes: [], encerrados: 0, logs: [], ligar: () => (ligado = true), deps: undefined as never };
   const arquivo = (opcoes.arquivo ?? new Uint8Array([1, 2, 3])) as Uint8Array<ArrayBuffer>;
-  const listagem = `<ListBucketResult><Contents><Key>SankhyaWebConnection_linuxx64_2_0b725.run</Key><ETag>"x"</ETag><Size>${opcoes.tamanhoNaListagem ?? arquivo.length}</Size></Contents></ListBucketResult>`;
+  const chave = opcoes.plataforma === 'win32' ? 'SankhyaWebConnection_windowsx64_2_0b725.exe' : 'SankhyaWebConnection_linuxx64_2_0b725.run';
+  const listagem = `<ListBucketResult><Contents><Key>${chave}</Key><ETag>"x"</ETag><Size>${opcoes.tamanhoNaListagem ?? arquivo.length}</Size></Contents></ListBucketResult>`;
   const buscar = (async (url: string) => {
     if (url.endsWith('/.info')) {
       if (!ligado) throw new TypeError('fetch failed');
@@ -35,10 +36,10 @@ async function falso(
   f.deps = {
     pastaDeDados: join(raiz, 'dados'),
     home: join(raiz, 'home'),
-    plataforma: 'linux',
+    plataforma: opcoes.plataforma ?? 'linux',
     buscar,
     executar: (comando, args, o) => {
-      f.execucoes.push({ comando, args, cwd: o.cwd });
+      f.execucoes.push({ comando, args, cwd: o.cwd, ...(o.visivel ? { visivel: true } : {}) });
       ligado = true;
       const fim: ((c: number | null) => void)[] = [];
       const p: Processo = { encerrar: () => (f.encerrados += 1), aoTerminar: (cb) => void fim.push(cb) };
@@ -171,6 +172,17 @@ test('download com tamanho diferente da listagem é apagado e vira erro', async 
   const f = await falso({ arquivo: new Uint8Array([1, 2, 3]), tamanhoNaListagem: 99 });
   const g = new GerenciadorDoWebConnection(f.deps);
   await g.iniciar();
-  assert.deepEqual(g.situacao(), { estado: 'erro', mensagem: 'O download do Web Connection veio incompleto. Tente de novo.' });
+  assert.deepEqual(g.situacao(), { estado: 'erro', mensagem: 'O download do Web Connection ficou incompleto. Tente novamente.' });
   assert.deepEqual(await readdir(join(f.deps.pastaDeDados, 'webconnection', 'baixados')), []);
+});
+
+test('Windows sem instalação: baixa o instalador oficial e o abre com a janela visível', async () => {
+  const f = await falso({ plataforma: 'win32' });
+  const g = new GerenciadorDoWebConnection(f.deps);
+  void g.iniciar();
+  for (let i = 0; i < 100 && g.situacao().estado !== 'aguardando-instalador'; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(g.situacao().estado, 'aguardando-instalador');
+  const instalador = f.execucoes.find((e) => e.comando.endsWith('SankhyaWebConnection_windowsx64_2_0b725.exe'));
+  assert.ok(instalador, 'o instalador baixado foi aberto');
+  assert.equal(instalador.visivel, true);
 });

@@ -73,7 +73,7 @@ test('limpar a base após sair preserva a escolha de usuário para a próxima en
     await expect.poll(usuarioEmBranco).toBe('');
     await preencherEtapa(app, s.url, '#user', 'outro');
     await preencherEtapa(app, s.url, '#password', 'certa');
-    const pergunta = janela.getByRole('alert').filter({ hasText: 'Salvar a senha de OUTRO em Teste para login automático?' });
+    const pergunta = janela.getByRole('alertdialog', { name: 'Salvar senha?' }).filter({ hasText: 'Use a senha de OUTRO em Teste para entrar automaticamente neste computador.' });
     await pergunta.getByRole('button', { name: 'Salvar' }).click();
     await expect.poll(async () => (await guias(janela)).ativa).toBe('Teste · OUTRO');
     const { bases } = JSON.parse(await readFile(join(pasta, 'bases.json'), 'utf8'));
@@ -124,7 +124,7 @@ test('senha recusada não repete o envio e avisa com atalho para a configuraçã
   const { app, janela } = await abrirApp(await pastaDeDados([{ id: 'b1', nome: 'Teste', url: s.url, cor: '#F59E0B', usuarios: [{ id: 'u1', nome: 'SUP', senha: 'errada' }] }]));
   try {
     await janela.evaluate(() => window.navegador.abrirPerfil('b1', 'u1'));
-    await expect(janela.getByText('Senha de SUP recusada. Atualize em Configuração.')).toBeVisible({ timeout: 15_000 });
+    await expect(janela.getByText('Senha de SUP recusada pela base. Atualize-a em Configuração.')).toBeVisible({ timeout: 15_000 });
     expect(await naGuia<number>(app, s.url, 'window.__envios')).toBe(1);
     await janela.getByRole('button', { name: 'Abrir configuração' }).click();
     await expect(janela.getByRole('dialog', { name: 'Configuração' }).getByLabel('Nome')).toHaveValue('Teste');
@@ -153,7 +153,7 @@ test('sem senha salva, preenche só o usuário e oferece salvar a senha digitada
       i.dispatchEvent(new Event('input', { bubbles: true }));
       r.querySelector('button[type=submit]').click();
     })()`);
-    const pergunta = janela.getByRole('alert').filter({ hasText: 'Salvar a senha de SUP em Teste para login automático?' });
+    const pergunta = janela.getByRole('alertdialog', { name: 'Salvar senha?' }).filter({ hasText: 'Use a senha de SUP em Teste para entrar automaticamente neste computador.' });
     await expect(pergunta).toBeVisible({ timeout: 15_000 });
     await pergunta.getByRole('button', { name: 'Salvar' }).click();
     await expect(pergunta).toBeHidden();
@@ -195,7 +195,7 @@ test('restaura a última base e aprende o primeiro usuário só com consentiment
     await preencherEtapa(app, s.url, '#user', 'sup');
     await preencherEtapa(app, s.url, '#password', 'errada');
     await expect.poll(() => naGuia<number>(app, s.url, 'window.__envios')).toBe(1);
-    const pergunta = janela.getByRole('alert').filter({ hasText: 'Salvar a senha de SUP em Teste para login automático?' });
+    const pergunta = janela.getByRole('alertdialog', { name: 'Salvar senha?' }).filter({ hasText: 'Use a senha de SUP em Teste para entrar automaticamente neste computador.' });
     await expect(pergunta).toBeHidden();
     expect(await dadosSalvos()).toEqual([]);
     await preencherEtapa(app, s.url, '#password', 'certa');
@@ -213,7 +213,7 @@ test('restaura a última base e aprende o primeiro usuário só com consentiment
     await expect.poll(async () => (await guias(janela)).ativa).toBe('Teste');
     await preencherEtapa(app, s.url, '#user', 'sup');
     await preencherEtapa(app, s.url, '#password', 'certa');
-    const pergunta = janela.getByRole('alert').filter({ hasText: 'Salvar a senha de SUP em Teste para login automático?' });
+    const pergunta = janela.getByRole('alertdialog', { name: 'Salvar senha?' }).filter({ hasText: 'Use a senha de SUP em Teste para entrar automaticamente neste computador.' });
     await pergunta.getByRole('button', { name: 'Salvar' }).click();
     await expect.poll(async () => (await guias(janela)).ativa).toBe('Teste · SUP');
     expect(await dadosSalvos()).toEqual([{ id: expect.any(String), nome: 'SUP', senhaCifrada: 'dGVzdGU6Y2VydGE=' }]);
@@ -226,6 +226,28 @@ test('restaura a última base e aprende o primeiro usuário só com consentiment
     await expect.poll(async () => (await guias(janela)).ativa).toBe('Teste · SUP');
     await expect.poll(() => urlDaGuia(app, s.url)).toContain('/mge/system.jsp');
     await expect(janela.getByText('para login automático?', { exact: false })).toBeHidden();
+  } finally {
+    await app.close();
+    await s.fechar();
+  }
+});
+
+test('acesso expirado apaga o usuário salvo e a sessão e reabre a base no login vazio', async () => {
+  const s = await servidorDeLogin();
+  const { app, janela } = await abrirApp(await pastaDeDados([{ id: 'b1', nome: 'Teste', url: s.url, cor: '#F59E0B', usuarios: [
+    { id: 'u1', nome: 'SUP', senha: 'expirada' }, { id: 'u2', nome: 'MARIA', senha: 'certa' },
+  ] }]));
+  try {
+    await janela.evaluate(() => window.navegador.abrirPerfil('b1', 'u1'));
+    await expect(janela.getByText('Acesso de SUP expirado em Teste. Usuário, senha e sessão apagados deste computador.')).toBeVisible({ timeout: 15_000 });
+    const nomes = await janela.evaluate(async () => (await window.navegador.listarBases())[0]?.usuarios.map((u) => u.nome));
+    expect(nomes).toEqual(['MARIA']);
+    await expect(janela.locator('#transicao')).toBeHidden();
+    // Reaberta no login vazio: nenhum usuário é preenchido sozinho.
+    await expect.poll(() => naGuia<boolean>(app, s.url, `Boolean(document.querySelector('sankhya-login')?.shadowRoot?.querySelector('#user')?.getClientRects().length)`), { timeout: 15_000 }).toBe(true);
+    await new Promise((r) => setTimeout(r, 800));
+    expect(await naGuia<string>(app, s.url, `document.querySelector('sankhya-login').shadowRoot.querySelector('#user').value`)).toBe('');
+    expect(await naGuia<string>(app, s.url, 'window.__usuarioRecebido')).toBe('');
   } finally {
     await app.close();
     await s.fechar();

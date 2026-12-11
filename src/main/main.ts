@@ -1,7 +1,7 @@
-import { app, BrowserWindow, dialog, Menu, nativeTheme, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeTheme, net, Notification, protocol, shell } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { NOME_DO_APP } from '../compartilhado/marca.ts';
+import { ID_DO_APP, NOME_DO_APP } from '../compartilhado/marca.ts';
 import { criarCofreDeTeste, criarCofreDoSistema } from './cofre.ts';
 import { fonteDoTema, gravarPreferencias, lerPreferencias, type Preferencias } from './dados/preferencias.ts';
 import type { Tema } from './dados/modelo.ts';
@@ -9,11 +9,11 @@ import { RepositorioDeBases } from './dados/repositorio.ts';
 import { GerenciadorDeGuias } from './guias.ts';
 import { enviar, registrarIpcDaConfiguracao, registrarIpcDasGuias, tratar } from './ipc.ts';
 import { criarJanela, FUNDO_DA_JANELA, posicaoAtual } from './janela.ts';
-import { molduraDa, opcoesDaMoldura } from './moldura.ts';
 import { comandoDoApp, registrarNoSistema } from './integracaoLinux.ts';
 import { configurarLog, registrar } from './log.ts';
 import { registrarLogin } from './login.ts';
 import { Atualizador } from './atualizacao.ts';
+import { avisoDeAtualizacao, type NotificacaoDoSistema } from './avisoDeAtualizacao.ts';
 import { GerenciadorDoWebConnection } from './webconnection/gerenciador.ts';
 import { validarPastaDoWebConnection } from './webconnection/instalacao.ts';
 import { executarDeVerdade, procurarWebConnection } from './webconnection/processo.ts';
@@ -26,6 +26,9 @@ const pasta = app.getPath('userData');
 // Raiz do projeto a partir de dist/main: vale para `electron .`, para o pacote e para os testes de tela.
 const raiz = join(__dirname, '..', '..');
 configurarLog(process.env.NSNK_DADOS ? join(pasta, 'logs') : app.getPath('logs'));
+
+// No Windows, sem este ID a notificação sai sem o nome e o ícone do app instalado.
+if (process.platform === 'win32') app.setAppUserModelId(ID_DO_APP);
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'navegador-logo', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
@@ -124,7 +127,30 @@ function ligarAtualizacao(janela: BrowserWindow): void {
   tratar(janela, 'reiniciarParaAtualizar', () => atualizador?.reiniciar());
   if (!atualizador) return;
   atualizador.aoMudar((s) => enviar(janela, 'atualizacao', s));
+  atualizador.aoMudar(avisoDeAtualizacao({
+    janelaEmFoco: () => janela.isFocused() && janela.isVisible() && !janela.isMinimized(),
+    mostrar: mostrarNotificacao,
+    reiniciar: () => atualizador.reiniciar(),
+  }));
   atualizador.iniciar();
+}
+
+// Referência viva: notificação coletada pelo coletor de lixo perde o clique.
+let notificacaoAberta: Notification | null = null;
+
+function mostrarNotificacao(n: NotificacaoDoSistema): void {
+  if (!Notification.isSupported()) {
+    registrar('aviso', 'Notificação do sistema indisponível; a atualização pronta fica só no app');
+    return;
+  }
+  const notificacao = new Notification({ title: n.titulo, body: n.texto, icon: join(raiz, 'dist/renderer/imagens/icone.png') });
+  notificacao.on('click', () => {
+    notificacaoAberta = null;
+    n.aoClicar();
+  });
+  notificacao.on('failed', (_e, erro) => registrar('aviso', 'A notificação da atualização falhou', erro));
+  notificacaoAberta = notificacao;
+  notificacao.show();
 }
 
 /** Linux: atalho e ícone na pasta do usuário, para a barra de título e o menu mostrarem o ícone. */
@@ -161,9 +187,8 @@ async function iniciar(): Promise<void> {
     return logo ? `navegador-logo://${logo}?v=${Date.now()}` : null;
   };
 
-  const moldura = molduraDa(process.platform);
   const temaResolvido = () => (nativeTheme.shouldUseDarkColors ? 'escuro' : 'claro');
-  const janela = criarJanela(raiz, prefs.janela, join(raiz, 'dist/renderer/imagens/icone.png'), moldura, temaResolvido());
+  const janela = criarJanela(raiz, prefs.janela, join(raiz, 'dist/renderer/imagens', 'icone.png'), temaResolvido());
   const guias = new GerenciadorDeGuias(janela, repo, { preloadDaBase: join(raiz, 'dist/preload/base.cjs'), logoUrl });
   registrarIpcDasGuias({ janela, repo, guias, logoUrl });
   registrarIpcDaConfiguracao({ janela, repo, guias, logoUrl }, cofre);
@@ -194,12 +219,9 @@ async function iniciar(): Promise<void> {
   menuDeAtalhos(janela, guias, limparBase);
   tratar(janela, 'temaAtual', () => prefs.tema);
   tratar(janela, 'temaResolvido', temaResolvido);
-  tratar(janela, 'moldura', () => moldura);
   nativeTheme.on('updated', () => {
     const tema = temaResolvido();
     janela.setBackgroundColor(FUNDO_DA_JANELA[tema]);
-    const sobreposicao = opcoesDaMoldura(moldura, tema).titleBarOverlay;
-    if (sobreposicao) janela.setTitleBarOverlay(sobreposicao);
     enviar(janela, 'temaResolvido', tema);
   });
   tratar(janela, 'definirTema', async (tema) => {

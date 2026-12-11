@@ -32,11 +32,28 @@ Custo aceito: pacotes de cerca de 100 MB e uma versão do app a cada Electron no
 `logos/<id>.png`. Log em `app.getPath('logs')/navegador-snk.log`, sem senhas. Ao iniciar, o
 app reabre a última base usada.
 
-**Guias.** Abrir pelo usuário reaproveita a guia do perfil, se já estiver aberta. Abrir sem
-login automático (botão de entrada do cartão) cria sempre uma guia nova em sessão temporária.
-Depois do primeiro login manual, o app oferece guardar usuário e senha; o perfil só é criado
-com a confirmação. "Limpar dados e recarregar base" (`Ctrl+F5`) apaga cache, cookies e
-armazenamento da guia ativa e reabre a base.
+**Guias.** Abrir pelo usuário reaproveita a guia do perfil, se já estiver aberta. A guia
+mostra o nome do usuário ao lado do nome da base. "Entrar com outro usuário" (rodapé do
+cartão) cria sempre uma guia nova em sessão temporária, sem login automático. Depois do
+primeiro login manual, o app oferece guardar usuário e senha; o perfil só é criado com a
+confirmação, mostrada sobre a captura da guia (a `WebContentsView` fica escondida enquanto a
+confirmação está aberta). "Limpar dados e recarregar base" (`Ctrl+F5`) apaga cache, cookies e
+armazenamento da guia ativa e reabre a base; enquanto isso, a guia fica marcada como
+`limpando`, e a interface mostra uma tela de carregamento no lugar do Início.
+
+**Credenciais.** Cada perfil grava a sessão na partição `persist:perfil-<base>-<usuário>`.
+"Limpar credenciais" (Configuração › base) fecha as guias da base, apaga as partições dos
+perfis e as senhas salvas, e mantém os usuários. Excluir a base também apaga essas
+partições. Pensado para notebooks compartilhados: quando um colaborador sai, nada dele fica
+na máquina.
+
+**Acesso expirado.** Depois do envio automático de usuário ou senha, o preload da guia
+observa a página por 15 s. Se aparecer a mensagem "Usuário expirou.", o app apaga o usuário
+salvo daquele perfil (com a senha), limpa a sessão como em "Limpar dados e recarregar base"
+e mostra um aviso. O próximo login é manual. Só age quando a entrada foi automática com o
+usuário salvo da guia; uma entrada manual com outro usuário não apaga nada. A mensagem vem do
+relato do usuário; o elemento exato do DOM real não foi mapeado, por isso a busca é pelo
+texto, no shadow root do login e no `body`.
 
 **Canais** (`src/main/ipc.ts`, função `tratar`): interface → principal em
 `navegador:<nome>`; principal → interface em `navegador:evento:<nome>`. Cada canal só
@@ -82,8 +99,13 @@ Ordem ao abrir o app:
    pacote).
 4. Nenhuma instalação → baixa da listagem oficial (HTTPS), confere tamanho e MD5 e instala.
    Linux extrai o `.run` (Makeself) com `--noexec --target`, sem rodar o script da Sankhya,
-   e inicia `jre/bin/java -Xms256m -Xmx256m -jar snklocalapp.jar`; Windows abre o
-   instalador oficial e espera terminar.
+   e inicia `jre/bin/java -Xms256m -Xmx256m -jar snklocalapp.jar`. No Windows, o app abre o
+   instalador oficial com a janela visível e espera terminar. O instalador é um 7-Zip SFX
+   (Oleg Scherbakov 1.6): pergunta a pasta, extrai em `%USERPROFILE%\Sankhya web`, roda
+   `instalar_web_connection.exe` (`instalar.jar`), que cria um atalho na Inicialização do
+   Windows, e mostra "Instalação concluída". Feito isso, o app inicia o Web Connection pelo
+   caminho conhecido. Enquanto a instalação está em andamento, o painel não oferece
+   Iniciar nem Reinstalar.
 
 Depois de iniciar, espera o `.info` por até 30 s. Só o processo iniciado pelo app é
 encerrado ao sair. O painel abre no navegador do sistema o instalador oficial mais recente
@@ -96,15 +118,25 @@ processo principal e a interface só escolhe qual dos dois abrir.
 instalado. Procura ao abrir e a cada 6 h e baixa em segundo plano (`autoDownload`). A
 interface mostra no topo, ao lado do botão de recarregar, "Versão X" com um anel de
 andamento durante o download (`src/renderer/configuracao/atualizacao.ts`). Pronta a versão,
-uma confirmação pergunta se pode reiniciar: aceitando, `quitAndInstall(true, true)` instala
+uma confirmação pergunta se pode reiniciar. Clicar na versão abre uma caixa com o nome e a
+versão do app, que já procura versão nova (com indicador de carregamento) e diz se o app está
+na versão mais recente, se encontrou uma e está baixando, ou se a versão nova está pronta,
+com "Reiniciar agora". Na confirmação de reinício: aceitando, `quitAndInstall(true, true)` instala
 em silêncio e reabre o app; recusando, a instalação acontece ao fechar
 (`autoInstallOnAppQuit`), e a versão nova entra no próximo início. No Linux, a AppImage é
 trocada no mesmo caminho.
 
+Se a versão fica pronta com a janela fora de foco (minimizada, oculta ou atrás de outra), uma
+notificação do sistema avisa "Versão X pronta" e o clique reinicia e instala, como "Reiniciar
+agora" (`src/main/avisoDeAtualizacao.ts`). Cada versão é avisada uma vez; com a janela em foco
+basta a confirmação do app. No Windows, `app.setAppUserModelId` usa o mesmo `appId` do
+instalador (`ID_DO_APP` em `src/compartilhado/marca.ts`, conferido por teste), sem o qual a
+notificação sairia sem o nome e o ícone do app.
+
 ### Moldura e integração com o sistema
 
-- Windows: controles nativos sobre a barra de guias. Linux: moldura do próprio KDE ou GNOME
-  (`src/main/moldura.ts`).
+- Windows e Linux: moldura do próprio sistema, com título e botões numa barra acima das guias,
+  no tema configurado no Windows, no KDE ou no GNOME (`src/main/moldura.ts`).
 - Linux: o app grava `~/.local/share/applications/navegador-snk.desktop` e o ícone em
   `~/.local/share/icons/hicolor/256x256/apps/`, para o Wayland achar o ícone da janela
   (`src/main/integracaoLinux.ts`). Os testes não gravam fora da pasta isolada.
@@ -151,8 +183,8 @@ Rodada de 2026-12-11 (Linux, Electron 45.7.0):
 | Conjunto | Resultado |
 | --- | --- |
 | Typecheck | Sem erro |
-| Unidade (13 arquivos) | 96 de 96 aprovados |
-| Tela (8 arquivos) | 29 de 32 aprovados. **Reprovados:** 3 casos de `tests/e2e/login.spec.ts` (limpar a base após sair; salvar a senha digitada; restaurar a última base com consentimento). Reprovavam igualmente antes das mudanças de 2026-12-11; causa em investigação. |
+| Unidade (14 arquivos) | 108 de 108 aprovados |
+| Tela (7 arquivos) | 38 de 38 aprovados. Os 3 casos de `tests/e2e/login.spec.ts` que reprovavam procuravam a pergunta antiga de salvar senha; foram ajustados à confirmação atual ("Salvar senha?"). |
 
 Conferências manuais:
 
@@ -167,6 +199,7 @@ Conferências manuais:
 | Atualização real de uma versão publicada para outra | Pendente de validação |
 | `instalar-linux.sh` com a AppImage local: instalação, SHA-512 adulterado recusado sem trocar a instalada, `--remover` | Aprovado (2026-12-11, CachyOS) |
 | AppImage no modo `APPIMAGE_EXTRACT_AND_RUN=1` abre o app | Aprovado (2026-12-11, CachyOS) |
+| Comando do README (`curl … \| bash`) com um servidor local no lugar do GitHub: instalar, abrir, reinstalar por cima e `--remover` sem sobras | Aprovado (2026-12-11, CachyOS) |
 | `instalar-linux.sh` em Ubuntu, Debian, Fedora e openSUSE; perfil do AppArmor no Ubuntu 24.04 | Pendente de validação |
 | Instalador NSIS: geração no CI e instalação no Windows | Pendente de validação (no Linux, o build para na etapa que exige o Wine) |
 
@@ -181,12 +214,21 @@ Configuração em `electron-builder.yml`, saída em `out/`. Gerar sem publicar:
 `npm run build && npx electron-builder --linux AppImage --publish never` (ou `--win nsis`;
 no Linux, o NSIS precisa do Wine).
 
-**Instalador do Windows.** Página de licença (`LICENSE`), ícone `build/icon.ico`, imagem
-lateral `build/installerSidebar.bmp` (164 × 314) e cabeçalho `build/installerHeader.bmp`
-(150 × 57), gerados de `build/icon.png`. Cria atalhos na área de trabalho e no menu Iniciar
-(pasta AgitCode) e abre o app no fim. O editor exibido em Aplicativos instalados vem de
+**Instalador do Windows.** Página de licença `build/licenca.txt` (resumo em português e, em seguida, o texto oficial da GPL, igual ao `LICENSE`; a FSF não publica tradução oficial), ícone `build/icon.ico`, imagem
+lateral `build/installerSidebar.bmp` (164 × 314, com o ícone, o nome e o logo da AgitCode) e
+cabeçalho `build/installerHeader.bmp` (150 × 57), gerados de `build/icon.png` e de
+`src/renderer/imagens/agitcode-fundo-escuro.svg`. O instalador exibe o nome "Navegador SNK"
+(`productName` do `electron-builder.yml`) e instala em `%LOCALAPPDATA%\Programs\Navegador SNK`;
+o executável continua `navegador-snk.exe` (`executableName`), e o `productName` do
+`package.json` (`navegador-snk`) define a pasta de dados. O `build/icon.ico` e a
+janela usam o ícone inteiro, em todos os tamanhos (decisão de 2026-12-11: o símbolo ampliado
+ficava desproporcional na barra de tarefas). Cria atalhos na área de trabalho e no menu Iniciar
+(pasta AgitCode) e abre o app no fim; a página final (`customFinishPage` em `build/instalador.nsh`) esconde o assistente antes de abrir o app, para a janela não ficar parada na tela enquanto ele inicia. O editor exibido em Aplicativos instalados vem de
 `author` no `package.json` (AgitCode), e o copyright e as marcas vêm do executável. A
-desinstalação mantém os dados em `%APPDATA%\navegador-snk`.
+desinstalação apaga `%APPDATA%\navegador-snk` (bases, senhas cifradas, sessões, logs e o Web
+Connection instalado pelo app) e `%LOCALAPPDATA%\navegador-snk-updater`
+(`deleteAppDataOnUninstall` e `build/instalador.nsh`); a atualização não apaga nada. O Web
+Connection instalado pelo instalador da Sankhya (`%USERPROFILE%\Sankhya web`) fica.
 
 **Instalador do Linux** (`scripts/instalar-linux.sh`, publicado pelo endereço bruto do
 GitHub):
@@ -209,7 +251,7 @@ GitHub):
    Na falta, instala o gnome-keyring.
 7. Cria o atalho e abre o app.
 
-Opções: `--sem-abrir` e `--remover`. `NSNK_ORIGEM` troca a origem dos arquivos para testes
+Opções: `--sem-abrir` e `--remover` (apaga também `~/.config/navegador-snk` e `~/.cache/navegador-snk-updater`). `NSNK_ORIGEM` troca a origem dos arquivos para testes
 (ex.: `file://$PWD/out`).
 
 Publicar: `npm version patch` (ou `minor`) e `git push --follow-tags`; o fluxo `release.yml`
@@ -239,9 +281,15 @@ textos em `src/renderer/textos.ts`.
 | Componente | Regra |
 | --- | --- |
 | Barra de guias | Início à esquerda. A guia ativa fica elevada (fundo `--controle-ativo` e sombra). Base com destaque tem borda fina de 1 px na cor dela. À direita, o ícone oficial do Web Connection (colorido em execução) e a Configuração |
-| Barra › versão | "Versão X" ao lado do botão de recarregar; anel com o andamento do download; clique abre Atualização ou, com a versão pronta, pergunta se pode reiniciar |
-| Início | Banner com o nome e a assinatura "By AgitCode" no canto inferior direito; cartões das bases; sem rodapé |
-| Cartão de base | Logo, nome, endereço curto, botão de entrada sem login automático, lápis de edição e um botão por usuário |
+| Barra › guia | Nome da base e, ao lado, o usuário do perfil |
+| Barra › Web Connection | O clique abre a caixa do Web Connection, presa ao ícone, com o mesmo conteúdo do painel da Configuração (situação, pasta, ações e downloads oficiais) |
+| Caixas da barra | Versão e Web Connection usam `src/renderer/caixaDaBarra.ts`: captura da guia ao fundo, Esc ou clique fora fecham, uma aberta por vez |
+| Fundo dos modais | `src/renderer/fundoDaGuia.ts`: a foto da guia entra na página e é pintada antes de a guia sair de cena (`capturarGuia`, depois `modalAberto`/`confirmacaoAberta`); ao fechar, a guia volta antes de a foto sair. Sem essa ordem, a tela inicial, que fica por baixo da guia, aparece por um instante. Véu e caixa entram com fade curto, desligado com `prefers-reduced-motion` |
+| Barra › versão | "Versão X" ao lado do botão de recarregar; anel com o andamento do download; clique abre a caixa da versão, que procura atualização e mostra o resultado |
+| Início | Banner com o nome e a assinatura "By AgitCode" no canto inferior direito; seletor "Cartões" ou "Lista" (guardado no `localStorage`); sem rodapé |
+| Cartão de base | Logo, nome, endereço curto, lápis de edição, um botão por usuário e, no rodapé, "Entrar com outro usuário". Em lista, o mesmo conteúdo numa linha |
+| Transição | Indicador e "Limpando os dados e recarregando X…" enquanto uma guia é limpa e reaberta |
+| Configuração › base | Linha "Ícone" com imagem, sigla (até 3 letras ou números; vazia usa as iniciais do nome) e cor. Usuários em tabela: Usuário (avatar com a inicial), Senha (pontos e "Alterar"), Login automático (caixa de marcar: marcada = senha salva; marcar pede a senha, desmarcar apaga ao salvar) e Excluir (lixeira). Rodapé com "Excluir base" e "Limpar credenciais", ambos com confirmação |
 | Configuração › Aparência | Três cartões com a miniatura da janela (Automático, Claro, Escuro) |
 | Configuração › Web Connection | Logo oficial, selo de situação, versão, origem, pasta com "Alterar…", ações e downloads oficiais |
 | Configuração › Sobre | Versão, desenvolvimento, contato, tecnologias com versões, uso gratuito e responsabilidade pelos dados, licença e marca |
@@ -258,4 +306,5 @@ Telas conferidas em 1280, 1440 e 1920 de largura e 720 de altura, nos dois temas
 | Instalador do Windows e instalador do Linux fora do Arch não executados de verdade | Configuração validada pelo electron-builder e script testado só no CachyOS | Validar no primeiro release antes de divulgar |
 | Fluxos do Web Connection no Windows não executados numa máquina Windows | Detecção e caminhos vêm da análise do instalador oficial | Escolher a pasta em Configuração › Web Connection ou instalar pela central da Sankhya |
 | Senha recusada e escolha de usuário sem caso real | Seletores lidos da tela, sem recusa real | Atualizar a senha em Configuração |
+| "Usuário expirou." sem caso real mapeado | Detecção pelo texto da página, não por seletor conferido | Limpar credenciais em Configuração › base |
 | Bases em `http://` | A senha trafega sem cifra | Usar `https://` fora da máquina local |

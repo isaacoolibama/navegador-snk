@@ -1,9 +1,9 @@
-import { shell, WebContentsView, type BrowserWindow, type Session } from 'electron';
+import { session, shell, WebContentsView, type BrowserWindow, type Session } from 'electron';
 import { randomUUID } from 'node:crypto';
 import type { RepositorioDeBases } from './dados/repositorio.ts';
 import type { GuiaParaTela } from './dados/modelo.ts';
 import { registrar } from './log.ts';
-import { prepararSessaoDoPerfil, prepararSessaoTemporaria } from './sessao.ts';
+import { particaoDoPerfil, prepararSessaoDoPerfil, prepararSessaoTemporaria } from './sessao.ts';
 
 export const ALTURA_DA_BARRA = 44;
 
@@ -73,7 +73,7 @@ export class GerenciadorDeGuias {
     }
     const id = randomUUID();
     const origens = () => this.origensDasBases();
-    const sessao = usuarioId === null ? prepararSessaoTemporaria(id, origens) : prepararSessaoDoPerfil(`${baseId}-${usuarioId}`, origens);
+    const sessao = usuarioId === null ? prepararSessaoTemporaria(id, origens) : prepararSessaoDoPerfil(baseId, usuarioId, origens);
     const view = this.criarView(sessao);
     const guia: Guia = { id, baseId, usuarioId, view, carregando: true };
     this.configurarNavegacao(guia, base.url);
@@ -103,7 +103,11 @@ export class GerenciadorDeGuias {
   async limparEReabrir(guia: Guia, antesDeAbrir: () => void): Promise<void> {
     const base = this.repo.obter(guia.baseId);
     if (!base || this.limpando.has(guia.id)) return;
+    // A guia some durante a limpeza e só volta com a página nova carregada: sem isso, o Início
+    // aparece por um instante entre a página em branco e a reabertura.
     this.limpando.add(guia.id);
+    this.posicionar();
+    this.avisar();
     const wc = guia.view.webContents;
     const sessao = wc.session;
     try {
@@ -125,6 +129,11 @@ export class GerenciadorDeGuias {
       if (this.guias.includes(guia)) throw erro;
     } finally {
       this.limpando.delete(guia.id);
+      if (this.guias.includes(guia)) {
+        this.posicionar();
+        this.avisar();
+        if (guia.id === this.ativa && !this.ocultacoes.size) guia.view.webContents.focus();
+      }
     }
   }
 
@@ -213,6 +222,16 @@ export class GerenciadorDeGuias {
     for (const g of this.guias.filter((x) => x.baseId === baseId)) this.fechar(g.id);
   }
 
+  /** Fecha as guias da base e apaga cookies, cache e armazenamento das sessões dos perfis dela. */
+  async limparSessoesDaBase(baseId: string, usuarioIds: string[]): Promise<void> {
+    this.fecharDaBase(baseId);
+    await Promise.all(usuarioIds.map(async (usuarioId) => {
+      const sessao = session.fromPartition(particaoDoPerfil(baseId, usuarioId));
+      await sessao.clearData();
+      await sessao.clearAuthCache();
+    }));
+  }
+
   proxima(passo: 1 | -1): void {
     const ids = [null, ...this.guias.map((g) => g.id)];
     const atual = ids.indexOf(this.ativa);
@@ -245,6 +264,12 @@ export class GerenciadorDeGuias {
   }
 
   /** A WebContentsView fica acima do HTML e precisa sair de cena durante os modais. */
+  /** Imagem (data URL) da guia ativa enquanto ela está à vista; null sem guia ou já escondida por outro modal. */
+  async capturarAtivaVisivel(): Promise<string | null> {
+    const guia = this.ocultacoes.size ? undefined : this.guiaAtiva();
+    return guia ? (await guia.view.webContents.capturePage()).toDataURL() : null;
+  }
+
   esconderAtiva(esconder: boolean, modal: 'configuracao' | 'confirmacao' = 'configuracao'): void {
     if (esconder) this.ocultacoes.add(modal);
     else this.ocultacoes.delete(modal);
@@ -263,10 +288,13 @@ export class GerenciadorDeGuias {
         usuarioId: usuario?.id ?? null,
         titulo: usuario ? `${nome} · ${usuario.nome}` : nome,
         nomeDaBase: nome,
+        nomeDoUsuario: usuario?.nome ?? null,
         cor: base?.cor ?? '#636366',
         borda: base?.borda === true,
+        sigla: base?.sigla ?? null,
         logoUrl: this.opcoes.logoUrl(g.baseId),
         carregando: g.carregando,
+        limpando: this.limpando.has(g.id),
       };
     });
   }
@@ -283,7 +311,7 @@ export class GerenciadorDeGuias {
   private posicionar(): void {
     const [largura, altura] = this.janela.getContentSize() as [number, number];
     for (const g of this.guias) {
-      const visivel = g.id === this.ativa && !this.ocultacoes.size;
+      const visivel = g.id === this.ativa && !this.ocultacoes.size && !this.limpando.has(g.id);
       g.view.setVisible(visivel);
       const topo = ALTURA_DA_BARRA + this.faixa;
       if (visivel) g.view.setBounds({ x: 0, y: topo, width: largura, height: Math.max(0, altura - topo) });

@@ -3,6 +3,7 @@ import { confirmar } from '../confirmacao.ts';
 import { TEXTOS } from '../textos.ts';
 import { botao, el } from '../utilidades.ts';
 import { registrarPainel } from './modal.ts';
+import { abrirCaixaDaBarra } from '../caixaDaBarra.ts';
 
 const T = TEXTOS.wc;
 
@@ -27,6 +28,8 @@ function cor(s: SituacaoDoWc): 'verde' | 'cinza' | 'ambar' | 'vermelho' {
 }
 
 const ESTADOS_COM_INSTRUCAO: SituacaoDoWc['estado'][] = ['baixando', 'aguardando-instalador', 'sem-conexao', 'erro'];
+/** Em andamento: iniciar ou reinstalar agora repetiria o que já está acontecendo. */
+const ESTADOS_EM_ANDAMENTO: SituacaoDoWc['estado'][] = ['iniciando', 'baixando', 'instalando', 'aguardando-instalador'];
 
 function linha(rotulo: string, valor: string, classe = ''): HTMLElement {
   const l = el('div', 'linha');
@@ -42,7 +45,10 @@ function logoOficial(classe: string): HTMLImageElement {
   return logo;
 }
 
-function redesenhar(): void {
+/** Desenha de novo o lugar onde o conteúdo está: a caixa da barra ou o painel da Configuração. */
+type Redesenhar = () => void;
+
+function redesenharNaConfiguracao(): void {
   document.dispatchEvent(new CustomEvent('navegador:abrir-configuracao', { detail: { painel: 'webconnection' } }));
 }
 
@@ -59,7 +65,7 @@ function cabecalho(s: SituacaoDoWc): HTMLElement {
   return topo;
 }
 
-function linhaDaInstalacao(pasta: string | null, aviso: HTMLElement): HTMLElement {
+function linhaDaInstalacao(pasta: string | null, aviso: HTMLElement, redesenhar: Redesenhar): HTMLElement {
   const l = el('div', 'linha');
   const valor = el('span', `linha__valor${pasta ? ' linha__valor--mono' : ''}`, pasta ?? T.naoLocalizada);
   const escolher = botao(pasta ? T.alterarPasta : T.escolherPasta, 'botao botao--pequeno', async () => {
@@ -105,7 +111,7 @@ function secaoDeDownloads(aviso: HTMLElement): HTMLElement {
   return secao;
 }
 
-async function painel(): Promise<HTMLElement> {
+async function painel(redesenhar: Redesenhar): Promise<HTMLElement> {
   const d = await window.navegador.wcDetalhes();
   const s = d.situacao;
   const p = el('div', 'painel painel--wc');
@@ -117,14 +123,15 @@ async function painel(): Promise<HTMLElement> {
 
   const lista = el('div', 'lista');
   if (s.estado === 'ligado') lista.append(linha(T.versao, s.versao), linha(T.origem, s.nossa ? T.peloApp : T.foraDoApp));
-  lista.append(linhaDaInstalacao(d.pasta, aviso));
+  lista.append(linhaDaInstalacao(d.pasta, aviso, redesenhar));
 
   const acoes = el('div', 'painel__acoes');
-  if (s.estado !== 'ligado' || s.nossa) {
+  const emAndamento = ESTADOS_EM_ANDAMENTO.includes(s.estado);
+  if (!emAndamento && (s.estado !== 'ligado' || s.nossa)) {
     acoes.append(botao(s.estado === 'ligado' ? T.reiniciar : T.iniciar, 'botao', () => void window.navegador.religarWc().then(redesenhar)));
   }
   // Reinstalar mexe só na instalação do app: vale quando ela está em uso ou quando nada está no ar.
-  if (d.propria || s.estado !== 'ligado') {
+  if (!emAndamento && (d.propria || s.estado !== 'ligado')) {
     acoes.append(botao(T.reinstalar, 'botao', async () => {
       if (await confirmar({ titulo: T.reinstalarTitulo, texto: T.reinstalarTexto, botao: T.reinstalar })) await window.navegador.reinstalarWc();
       redesenhar();
@@ -137,11 +144,32 @@ async function painel(): Promise<HTMLElement> {
   return p;
 }
 
-/** Ícone na barra: colorido no ar, cinza fora; ponto âmbar ou vermelho em andamento ou erro. O clique abre o painel. */
+/** Caixa do Web Connection, aberta pelo ícone da barra, com o mesmo conteúdo do painel. */
+let caixaAberta: { fechar: () => void; redesenhar: Redesenhar } | null = null;
+
+async function abrirCaixaDoWc(ancora: HTMLElement): Promise<void> {
+  if (caixaAberta) return caixaAberta.fechar();
+  const { caixa, fechar } = await abrirCaixaDaBarra(ancora, T.nome, 'caixa-wc', () => (caixaAberta = null));
+  // Estados mudam em sequência (baixando 10%, 20%…): só o desenho mais recente entra na caixa.
+  let vez = 0;
+  const redesenhar = () => {
+    const minha = ++vez;
+    void painel(redesenhar).then((conteudo) => {
+      if (minha === vez && caixaAberta) caixa.replaceChildren(conteudo);
+    }).catch((erro: unknown) => {
+      console.error('Falha ao desenhar a caixa do Web Connection', erro);
+      if (minha === vez && caixaAberta) caixa.replaceChildren(el('p', 'painel__aviso', T.falhaAoCarregar));
+    });
+  };
+  caixaAberta = { fechar, redesenhar };
+  redesenhar();
+}
+
+/** Ícone na barra: colorido no ar, cinza fora; ponto âmbar ou vermelho em andamento ou erro. O clique abre a caixa. */
 export function ligarWebConnection(): void {
-  registrarPainel('webconnection', T.titulo, painel);
+  registrarPainel('webconnection', T.titulo, () => painel(redesenharNaConfiguracao));
   const lugar = document.getElementById('luz-wc')!;
-  const b = botao('', 'acao luz', redesenhar);
+  const b = botao('', 'acao luz', () => void abrirCaixaDoWc(b));
   // Colorido em execução, cinza fora dela.
   const icone = logoOficial('luz__icone');
   const ponto = el('span', 'luz__ponto');
@@ -154,7 +182,8 @@ export function ligarWebConnection(): void {
     const nome = `${T.titulo}: ${T.curto[s.estado]}`;
     b.setAttribute('aria-label', nome);
     b.title = s.estado === 'ligado' ? `${nome} (${s.versao})` : `${nome}. ${textoDaSituacao(s)}`;
-    if (document.querySelector('.folha [aria-current] .icone--webconnection')) redesenhar();
+    caixaAberta?.redesenhar();
+    if (document.querySelector('.folha [aria-current] .icone--webconnection')) redesenharNaConfiguracao();
   };
   window.navegador.aoMudarWc(aplicar);
   void window.navegador.wcDetalhes().then((d) => aplicar(d.situacao));

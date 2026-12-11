@@ -31,7 +31,7 @@ for (const largura of [1280, 1440, 1920]) {
       expect(caixa!.y + caixa!.height).toBeLessThanOrEqual(720);
 
       await salvar.click();
-      await expect(m.getByText('Senha salva')).toBeVisible();
+      await expect(m.getByRole('checkbox', { name: 'Login automático de SUP' })).toBeChecked();
       await expect(salvar).toBeDisabled();
       await m.getByRole('button', { name: 'Fechar' }).click();
       await expect(m).toBeHidden();
@@ -151,6 +151,76 @@ test('Esc fecha a configuração mesmo depois de trocar de painel pela lateral',
     await w.getByRole('button', { name: 'Aparência' }).click();
     await w.keyboard.press('Escape');
     await expect(w.getByRole('dialog', { name: 'Configuração' })).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('usuários em tabela: Login automático marca senha salva; desmarcar apaga a senha e marcar pede outra', async () => {
+  const pasta = await pastaDeDados([{ id: 'b1', nome: 'Produção', url: 'https://erp.exemplo.com.br/mge/', cor: '#E11D48', usuarios: [{ id: 'u1', nome: 'MARIA', senha: 'x' }, { id: 'u2', nome: 'SUP' }] }]);
+  const { app, janela } = await abrirApp(pasta);
+  try {
+    await janela.getByRole('button', { name: 'Configuração' }).click();
+    const m = modal(janela);
+    const tabela = m.getByRole('table', { name: 'Usuários' });
+    await expect(tabela.getByRole('columnheader')).toHaveText(['Usuário', 'Senha', 'Login automático', 'Excluir']);
+    const maria = m.getByRole('checkbox', { name: 'Login automático de MARIA' });
+    const sup = m.getByRole('checkbox', { name: 'Login automático de SUP' });
+    await expect(maria).toBeChecked();
+    await expect(sup).not.toBeChecked();
+    await expect(m.getByRole('button', { name: 'Remover MARIA' }).locator('svg')).toHaveCount(1);
+
+    // Desmarcar apaga a senha ao salvar.
+    await maria.uncheck();
+    await expect(m.getByText('A senha será apagada')).toBeVisible();
+    // Marcar sem senha abre o campo da senha.
+    await sup.check();
+    const senhaDoSup = m.getByLabel('Senha de SUP');
+    await expect(senhaDoSup).toBeFocused();
+    await senhaDoSup.fill('nova');
+    await m.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(m.getByRole('checkbox', { name: 'Login automático de MARIA' })).not.toBeChecked();
+    await expect(m.getByRole('checkbox', { name: 'Login automático de SUP' })).toBeChecked();
+    const gravado = JSON.parse(await readFile(join(pasta, 'bases.json'), 'utf8'));
+    const senhas = Object.fromEntries(gravado.bases[0].usuarios.map((u: { nome: string; senhaCifrada: string | null }) => [u.nome, u.senhaCifrada !== null]));
+    expect(senhas).toEqual({ MARIA: false, SUP: true });
+  } finally {
+    await app.close();
+  }
+});
+
+test('os + de Nova base e de Adicionar usuário são ícones, e a base sem usuários diz isso', async () => {
+  const { app, janela } = await abrirApp(await pastaDeDados());
+  try {
+    await janela.getByRole('button', { name: 'Cadastrar base' }).click();
+    const m = modal(janela);
+    await expect(m.locator('.lateral .logo--mais svg')).toHaveCount(1);
+    await expect(m.locator('.cabecalho .logo--mais svg')).toHaveCount(1);
+    await expect(m.getByText('Nenhum usuário cadastrado')).toBeVisible();
+    const adicionar = m.getByRole('button', { name: 'Adicionar usuário' });
+    await expect(adicionar).toHaveText('Adicionar usuário');
+    await expect(adicionar.locator('svg')).toHaveCount(1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('sigla do ícone: vazia usa as iniciais; escrita aparece no cabeçalho e no cartão', async () => {
+  const pasta = await pastaDeDados([{ id: 'b1', nome: 'Produção', url: 'https://erp.exemplo.com.br/mge/', cor: '#E11D48', usuarios: [] }]);
+  const { app, janela } = await abrirApp(pasta);
+  try {
+    await expect(janela.locator('[data-base-id="b1"] .logo')).toHaveText('PRO');
+    await janela.locator('[data-base-id="b1"]').getByRole('button', { name: 'Editar Produção' }).click();
+    const m = modal(janela);
+    const sigla = m.getByLabel('Sigla do ícone');
+    await expect(sigla).toHaveAttribute('placeholder', 'PRO');
+    await sigla.fill('prd');
+    await expect(m.locator('.cabecalho .logo')).toHaveText('PRD');
+    await m.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await m.getByRole('button', { name: 'Fechar' }).click();
+    await expect(janela.locator('[data-base-id="b1"] .logo')).toHaveText('PRD');
+    const gravado = JSON.parse(await readFile(join(pasta, 'bases.json'), 'utf8'));
+    expect(gravado.bases[0].sigla).toBe('PRD');
   } finally {
     await app.close();
   }

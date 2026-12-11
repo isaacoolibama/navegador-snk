@@ -162,3 +162,45 @@ test('base gravada antes da opção de borda carrega sem borda', async () => {
   await repo.carregar();
   assert.equal(repo.obter('b1')?.borda, false);
 });
+
+test('remover usuário tira o usuário e a senha dele da base e grava no arquivo', async () => {
+  const { repo, pasta } = await novo();
+  const b = await repo.salvar(entrada({ usuarios: [{ nome: 'maria', senhaNova: 'a1' }, { nome: 'sup', senhaNova: 'b2' }] }));
+  const maria = b.usuarios.find((u) => u.nome === 'MARIA')!;
+  assert.equal(await repo.removerUsuario(b.id, maria.id), true);
+  assert.deepEqual(repo.obter(b.id)?.usuarios.map((u) => u.nome), ['SUP']);
+  const gravado = await readFile(join(pasta, 'bases.json'), 'utf8');
+  assert.doesNotMatch(gravado, /MARIA/);
+  assert.equal(await repo.removerUsuario(b.id, maria.id), false, 'usuário que já saiu não conta de novo');
+});
+
+test('apagar senhas da base mantém a base e os usuários, sem nenhuma senha', async () => {
+  const { repo } = await novo();
+  const b = await repo.salvar(entrada({ usuarios: [{ nome: 'maria', senhaNova: 'a1' }, { nome: 'sup', senhaNova: 'b2' }] }));
+  assert.equal(await repo.apagarSenhas(b.id), true);
+  const depois = repo.obter(b.id)!;
+  assert.deepEqual(depois.usuarios.map((u) => u.nome), ['MARIA', 'SUP']);
+  assert.ok(depois.usuarios.every((u) => u.senhaCifrada === null));
+  assert.equal(await repo.apagarSenhas('inexistente'), false);
+});
+
+test('sigla manual é gravada, sobrevive a recarregar e volta ao automático com null', async () => {
+  const { repo, pasta } = await novo();
+  const b = await repo.salvar(entrada({ sigla: 'prd' }));
+  assert.equal(b.sigla, 'PRD');
+  // Salvar sem informar a sigla mantém a que estava.
+  await repo.salvar(entrada({ id: b.id, nome: 'Produção 2' }));
+  const outro = new RepositorioDeBases(pasta, cofreFalso());
+  await outro.carregar();
+  assert.equal(outro.obter(b.id)?.sigla, 'PRD');
+  const automatica = await outro.salvar(entrada({ id: b.id, sigla: null }));
+  assert.equal(automatica.sigla, null);
+});
+
+test('base gravada antes da sigla carrega com a sigla automática', async () => {
+  const { pasta } = await novo();
+  await writeFile(join(pasta, 'bases.json'), JSON.stringify({ versao: 1, bases: [{ id: 'b1', nome: 'P', url: 'https://erp.exemplo.com.br/mge/', cor: '#E11D48', logo: null, usuarios: [] }] }));
+  const repo = new RepositorioDeBases(pasta, cofreFalso());
+  await repo.carregar();
+  assert.equal(repo.obter('b1')?.sigla, null);
+});

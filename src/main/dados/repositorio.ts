@@ -6,6 +6,7 @@ import { apagarLogo, gravarLogo } from '../logos.ts';
 import { ArquivoCorrompidoError, gravarJsonAtomico, lerJson } from './gravacao.ts';
 import {
   normalizarEndereco,
+  normalizarSigla,
   normalizarUsuario,
   validarEntradaDeBase,
   type ArquivoDeBases,
@@ -65,8 +66,8 @@ export class RepositorioDeBases {
       return { avisoDeCorrompido: false };
     }
     if (!ehArquivoDeBases(bruto)) return this.guardarCorrompido();
-    // Arquivo de antes da opção de borda: o campo não existe e vale falso.
-    this.bases = bruto.bases.map((b) => ({ ...b, borda: b.borda === true }));
+    // Arquivo de antes da borda ou da sigla: o campo não existe e vale falso ou automático.
+    this.bases = bruto.bases.map((b) => ({ ...b, borda: b.borda === true, sigla: typeof b.sigla === 'string' ? b.sigla : null }));
     return { avisoDeCorrompido: false };
   }
 
@@ -113,7 +114,8 @@ export class RepositorioDeBases {
     }
 
     const borda = e.borda ?? anterior?.borda ?? false;
-    const base: Base = { id, nome: e.nome.trim(), url: endereco.url, cor: e.cor, borda, logo, usuarios };
+    const sigla = e.sigla === undefined ? (anterior?.sigla ?? null) : e.sigla === null ? null : normalizarSigla(e.sigla);
+    const base: Base = { id, nome: e.nome.trim(), url: endereco.url, cor: e.cor, borda, logo, sigla, usuarios };
     const bases = anterior ? this.bases.map((b) => (b.id === id ? base : b)) : [...this.bases, base];
     await this.gravar(bases);
     this.bases = bases;
@@ -132,6 +134,30 @@ export class RepositorioDeBases {
     if (base.logo) await apagarLogo(this.pasta, base.id);
     await this.gravar(bases);
     this.bases = bases;
+  }
+
+  /** Tira o usuário (e a senha dele) da base; false quando ele já não estava lá. */
+  removerUsuario(baseId: string, usuarioId: string): Promise<boolean> {
+    return this.atualizarUsuarios(baseId, (usuarios) => usuarios.filter((u) => u.id !== usuarioId));
+  }
+
+  /** Apaga todas as senhas salvas da base, mantendo a base e os usuários. */
+  apagarSenhas(baseId: string): Promise<boolean> {
+    return this.atualizarUsuarios(baseId, (usuarios) => usuarios.map((u) => ({ ...u, senhaCifrada: null })));
+  }
+
+  private atualizarUsuarios(baseId: string, mudar: (usuarios: Usuario[]) => Usuario[]): Promise<boolean> {
+    return this.enfileirar(async () => {
+      const base = this.obter(baseId);
+      if (!base) return false;
+      const usuarios = mudar(base.usuarios);
+      const mudou = usuarios.length !== base.usuarios.length || usuarios.some((u, i) => u.senhaCifrada !== base.usuarios[i]?.senhaCifrada);
+      if (!mudou) return false;
+      const bases = this.bases.map((b) => (b === base ? { ...base, usuarios } : b));
+      await this.gravar(bases);
+      this.bases = bases;
+      return true;
+    });
   }
 
   senhaDe(baseId: string, usuarioId: string): string | null {

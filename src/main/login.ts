@@ -48,13 +48,15 @@ export function registrarLogin({ janela, repo, guias, cofre }: DependenciasDoLog
   const acessoInicialUsado = new Set<string>();
   const autenticados = new Map<string, string | null>();
   const pendentes = new Map<string, Tentativa>();
+  /** Guia em entrada automática com um usuário salvo: só nela "Usuário expirou." apaga o usuário. */
+  const entradasAutomaticas = new Map<string, string>();
   const chave = (baseId: string, usuarioId: string) => `${baseId}/${usuarioId}`;
   const descartar = (guiaId: string) => {
     const tentativa = pendentes.get(guiaId);
     if (tentativa) clearTimeout(tentativa.limite);
     pendentes.delete(guiaId);
   };
-  const avisarFalha = () => enviar(janela, 'avisar', { tipo: 'erro', texto: 'Não foi possível salvar a senha. Tente de novo em Configuração.' });
+  const avisarFalha = () => enviar(janela, 'avisar', { tipo: 'erro', texto: 'Não foi possível salvar a senha. Salve-a novamente em Configuração.' });
 
   /** Acha o perfil da guia que mandou o pedido, conferindo a origem do quadro. */
   function perfilDe(e: IpcMainInvokeEvent | IpcMainEvent) {
@@ -107,6 +109,8 @@ export function registrarLogin({ janela, repo, guias, cofre }: DependenciasDoLog
     // Depois da entrada inicial, a pessoa escolhe o usuário na própria página.
     acessoInicialUsado.add(p.guia.id);
     const usuario = manual ? undefined : p.usuario;
+    if (usuario) entradasAutomaticas.set(p.guia.id, usuario.id);
+    else entradasAutomaticas.delete(p.guia.id);
     const senha = senhaAutomatica(p.guia.id, p.base.id, usuario);
     return { usuario: usuario?.nome ?? null, senha, capturarSenha: !senha && cofre.disponivel(), manual };
   });
@@ -154,8 +158,35 @@ export function registrarLogin({ janela, repo, guias, cofre }: DependenciasDoLog
     registrar('aviso', 'Senha salva recusada', { base: p.base.url, usuario: p.usuario.nome });
     enviar(janela, 'avisar', {
       tipo: 'aviso',
-      texto: `Senha de ${p.usuario.nome} recusada. Atualize em Configuração.`,
+      texto: `Senha de ${p.usuario.nome} recusada pela base. Atualize-a em Configuração.`,
       acao: { rotulo: 'Abrir configuração', pedido: { baseId: p.base.id } },
+    });
+  });
+
+  /**
+   * Acesso expirado (colaborador bloqueado no Sankhya): apaga o usuário salvo e a sessão da guia
+   * e reabre a base no login vazio, para a próxima pessoa entrar com o próprio usuário.
+   */
+  ipcMain.on('navegador:base:expirado', (e) => {
+    const p = perfilDe(e);
+    if (!p?.usuario || entradasAutomaticas.get(p.guia.id) !== p.usuario.id) return;
+    const { guia, base, usuario } = p;
+    entradasAutomaticas.delete(guia.id);
+    descartar(guia.id);
+    automaticos.delete(guia.id);
+    recusados.delete(chave(base.id, usuario.id));
+    void (async () => {
+      await repo.removerUsuario(base.id, usuario.id);
+      registrar('aviso', 'Acesso expirado: usuário salvo apagado', { base: base.url, usuario: usuario.nome });
+      enviar(janela, 'bases');
+      await guias.limparEReabrir(guia, () => {
+        autenticados.delete(guia.id);
+        acessoInicialUsado.add(guia.id);
+      });
+      enviar(janela, 'avisar', { tipo: 'aviso', texto: `Acesso de ${usuario.nome} expirado em ${base.nome}. Usuário, senha e sessão apagados deste computador.` });
+    })().catch((erro: unknown) => {
+      registrar('erro', 'Falha ao apagar o usuário expirado', erro);
+      enviar(janela, 'avisar', { tipo: 'erro', texto: `Acesso de ${usuario.nome} expirado em ${base.nome}. A sessão não foi apagada: use Limpar dados e recarregar base, na barra superior.` });
     });
   });
 
@@ -200,6 +231,7 @@ export function registrarLogin({ janela, repo, guias, cofre }: DependenciasDoLog
     acessoInicialUsado.delete(guiaId);
     autenticados.delete(guiaId);
     automaticos.delete(guiaId);
+    entradasAutomaticas.delete(guiaId);
     descartar(guiaId);
   });
 
@@ -218,6 +250,7 @@ export function registrarLogin({ janela, repo, guias, cofre }: DependenciasDoLog
   }
   tratar(janela, 'limparERecarregarBase', limparERecarregarBase);
 
+  /** A guia sai de cena (a view fica acima do HTML) enquanto a pergunta está aberta; a foto dela fica no lugar. */
   tratar(janela, 'confirmacaoAberta', (aberto) => {
     if (typeof aberto !== 'boolean') throw new Error('Estado do modal inválido.');
     guias.esconderAtiva(aberto, 'confirmacao');

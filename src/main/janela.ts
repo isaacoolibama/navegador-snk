@@ -2,7 +2,7 @@ import { BrowserWindow, screen } from 'electron';
 import { join } from 'node:path';
 import { NOME_DO_APP } from '../compartilhado/marca.ts';
 import type { PosicaoDaJanela } from './dados/preferencias.ts';
-import { opcoesDaMoldura, type Moldura } from './moldura.ts';
+import { opcoesDaMoldura } from './moldura.ts';
 
 const LARGURA_PADRAO = 1280;
 const ALTURA_PADRAO = 800;
@@ -16,7 +16,7 @@ function posicaoValida(p: PosicaoDaJanela | undefined): p is PosicaoDaJanela {
   return screen.getAllDisplays().some(({ workArea: a }) => p.x < a.x + a.width && p.x + p.largura > a.x && p.y < a.y + a.height && p.y + p.altura > a.y);
 }
 
-export function criarJanela(raiz: string, posicao: PosicaoDaJanela | undefined, icone: string, moldura: Moldura, tema: 'claro' | 'escuro'): BrowserWindow {
+export function criarJanela(raiz: string, posicao: PosicaoDaJanela | undefined, icone: string, tema: 'claro' | 'escuro'): BrowserWindow {
   const p = posicaoValida(posicao) ? posicao : undefined;
   const janela = new BrowserWindow({
     width: p?.largura ?? LARGURA_PADRAO,
@@ -24,7 +24,7 @@ export function criarJanela(raiz: string, posicao: PosicaoDaJanela | undefined, 
     ...(p ? { x: p.x, y: p.y } : {}),
     minWidth: 900,
     minHeight: 600,
-    ...opcoesDaMoldura(moldura, tema),
+    ...opcoesDaMoldura(),
     backgroundColor: FUNDO_DA_JANELA[tema],
     title: NOME_DO_APP,
     icon: icone,

@@ -2,18 +2,18 @@ import type { BaseParaTela } from '../main/dados/modelo.ts';
 import { NOME_DO_APP } from '../compartilhado/marca.ts';
 import { mostrarAviso } from './faixa.ts';
 import { TEXTOS } from './textos.ts';
-import { assinaturaAgitCode, el, enderecoCurto, iniciais, pedirConfiguracao } from './utilidades.ts';
+import { assinaturaAgitCode, el, enderecoCurto, pedirConfiguracao, textoDoIcone } from './utilidades.ts';
 
 const T = TEXTOS.inicio;
 
-export function logoDaBase(base: Pick<BaseParaTela, 'logoUrl' | 'cor' | 'nome'>, classe: string): HTMLElement {
+export function logoDaBase(base: Pick<BaseParaTela, 'logoUrl' | 'cor' | 'nome' | 'sigla'>, classe: string): HTMLElement {
   if (base.logoUrl) {
     const img = el('img', `${classe} ${classe}--imagem`);
     img.src = base.logoUrl;
     img.alt = '';
     return img;
   }
-  const span = el('span', classe, iniciais(base.nome));
+  const span = el('span', classe, textoDoIcone(base.nome, base.sigla));
   span.style.background = base.cor;
   return span;
 }
@@ -37,7 +37,6 @@ function cartao(base: BaseParaTela): HTMLElement {
   editar.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.6-2.6L10.8 3.2a1.2 1.2 0 0 1 1.7 0l.3.3a1.2 1.2 0 0 1 0 1.7L5.6 12.4z M9.6 4.4l2 2" /></svg>';
   editar.addEventListener('click', () => pedirConfiguracao({ baseId: base.id }));
   const acoes = el('div', 'cartao__acoes');
-  if (base.usuarios.length) acoes.append(botaoSemLogin(base));
   acoes.append(editar);
   topo.append(logoDaBase(base, 'logo'), textos, acoes);
 
@@ -57,6 +56,7 @@ function cartao(base: BaseParaTela): HTMLElement {
     usuarios.append(b);
   }
   c.append(topo, usuarios);
+  if (base.usuarios.length) c.append(botaoSemLogin(base));
   return c;
 }
 
@@ -67,15 +67,52 @@ function abrirSemLogin(base: BaseParaTela): void {
   });
 }
 
-/** Abre a base numa guia nova, sem login automático, para entrar com outro usuário. */
+/** Rodapé do cartão: abre a base numa guia nova, sem login automático, para entrar com outro usuário. */
 function botaoSemLogin(base: BaseParaTela): HTMLButtonElement {
-  const b = el('button', 'cartao__editar');
+  const b = el('button', 'cartao__outro');
   b.type = 'button';
-  b.setAttribute('aria-label', T.abrirSemLogin(base.nome));
   b.title = T.abrirSemLogin(base.nome);
   b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3 M6 11l3-3-3-3 M9 8H2.5" /></svg>';
+  b.append(document.createTextNode(T.outroUsuario));
   b.addEventListener('click', () => abrirSemLogin(base));
   return b;
+}
+
+type ModoDoInicio = 'cartoes' | 'lista';
+const CHAVE_DO_MODO = 'navegador.modoDoInicio';
+
+function modoSalvo(): ModoDoInicio {
+  return localStorage.getItem(CHAVE_DO_MODO) === 'lista' ? 'lista' : 'cartoes';
+}
+
+/** Alterna entre cartões e lista; a escolha fica guardada neste computador. */
+function seletorDeModo(grade: HTMLElement): HTMLElement {
+  const grupo = el('div', 'modo');
+  grupo.setAttribute('role', 'group');
+  grupo.setAttribute('aria-label', T.modo);
+  const opcoes: [ModoDoInicio, string, string][] = [
+    ['cartoes', T.modoCartoes, '<path d="M2.5 2.5h4.5v4.5H2.5z M9 2.5h4.5v4.5H9z M2.5 9h4.5v4.5H2.5z M9 9h4.5v4.5H9z" />'],
+    ['lista', T.modoLista, '<path d="M2.5 3.5h11 M2.5 8h11 M2.5 12.5h11" />'],
+  ];
+  const aplicar = (modo: ModoDoInicio) => {
+    grade.classList.toggle('grade--lista', modo === 'lista');
+    for (const b of grupo.querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.modo === modo));
+  };
+  for (const [modo, rotulo, desenho] of opcoes) {
+    const b = el('button', 'modo__opcao');
+    b.type = 'button';
+    b.dataset.modo = modo;
+    b.title = rotulo;
+    b.setAttribute('aria-label', rotulo);
+    b.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${desenho}</svg>`;
+    b.addEventListener('click', () => {
+      localStorage.setItem(CHAVE_DO_MODO, modo);
+      aplicar(modo);
+    });
+    grupo.append(b);
+  }
+  aplicar(modoSalvo());
+  return grupo;
 }
 
 function apresentacao(semBases: boolean): HTMLElement {
@@ -111,7 +148,9 @@ function secaoDeBases(bases: BaseParaTela[]): HTMLElement {
   const grade = el('div', 'grade');
   grade.append(...bases.map(cartao), nova);
   const secao = el('section', 'inicio__bases');
-  secao.append(el('h2', 'inicio__titulo', T.titulo), el('p', 'inicio__dica', T.dica), grade);
+  const cabecalho = el('div', 'inicio__cabecalho');
+  cabecalho.append(el('h2', 'inicio__titulo', T.titulo), seletorDeModo(grade));
+  secao.append(cabecalho, el('p', 'inicio__dica', T.dica), grade);
   return secao;
 }
 

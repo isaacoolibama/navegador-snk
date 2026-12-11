@@ -34,6 +34,7 @@
       this.ligar(() => {
         window.__envios += 1;
         if (this.estado.password === 'certa') location.href = '/mge/system.jsp';
+        else if (this.estado.password === 'expirada') this.erro('Usuário expirou.');
         else this.erro('Usuário ou senha inválidos.');
       });
     }

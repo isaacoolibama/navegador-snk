@@ -35,7 +35,7 @@ export interface DetalhesDoWc {
   propria: boolean;
 }
 
-const MENSAGEM_NAO_RESPONDEU = 'O Web Connection foi iniciado, mas não respondeu. Clique em Iniciar para tentar de novo.';
+const MENSAGEM_NAO_RESPONDEU = 'O Web Connection foi iniciado, mas não respondeu. Clique em Iniciar para tentar novamente.';
 const MENSAGEM_SEM_INSTALADOR = 'Não há instalador do Web Connection para este sistema.';
 const MENSAGEM_INSTALACAO = 'A instalação do Web Connection não terminou. Clique em Reinstalar.';
 
@@ -259,7 +259,7 @@ export class GerenciadorDoWebConnection {
 
     // Windows: o instalador oficial abre e a pessoa conclui; depois, o caminho conhecido.
     this.mudar({ estado: 'aguardando-instalador' });
-    await this.esperarFim(this.d.executar(arquivo, [], { cwd: join(this.pastaPropria, 'baixados') }));
+    await this.esperarFim(this.d.executar(arquivo, [], { cwd: join(this.pastaPropria, 'baixados'), visivel: true }));
     if (!(await this.iniciarInstalada())) {
       this.d.registrar('erro', 'Instalador do Web Connection terminou sem instalar no caminho conhecido');
       this.mudar({ estado: 'erro', mensagem: MENSAGEM_INSTALACAO });
