@@ -70,13 +70,14 @@ test('nova janela tem suas próprias guias e compartilha o cadastro e a limpeza 
   ]);
   const { app, janela } = await abrirApp(pasta);
   try {
-    await janela.evaluate(() => window.navegador.abrirPerfil('b1', 'u1'));
+    // O Playwright também emite "window" para a página de uma guia. Abre a janela antes das bases.
     const [segunda] = await Promise.all([
       app.waitForEvent('window'),
       janela.getByRole('button', { name: 'Nova janela' }).click(),
     ]);
     await expect(segunda.getByRole('button', { name: 'MARIA' })).toBeVisible();
     expect(await guias(segunda)).toEqual({ titulos: [], ativa: null });
+    await janela.evaluate(() => window.navegador.abrirPerfil('b1', 'u1'));
     await segunda.evaluate(() => window.navegador.abrirPerfil('b1', 'u2'));
     await expect.poll(() => guias(segunda)).toEqual({ titulos: ['Produção · SUP'], ativa: 'Produção · SUP' });
     await expect.poll(() => guias(janela)).toEqual({ titulos: ['Produção · MARIA'], ativa: 'Produção · MARIA' });

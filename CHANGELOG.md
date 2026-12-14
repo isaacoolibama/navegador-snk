@@ -9,7 +9,7 @@ seguem [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
-## [1.1.0] - 2026-12-14
+## [1.1.1] - 2026-12-14
 
 - A aba mostra o nome do usuário autenticado no Sankhya mesmo quando a senha não é salva.
 - O botão Nova janela e o atalho Ctrl+N abrem outra janela com guias próprias e acesso às mesmas bases cadastradas.
