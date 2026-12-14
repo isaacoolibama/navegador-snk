@@ -11,7 +11,7 @@ export type ResultadoDoSalvar = { ok: true; base: BaseParaTela } | { ok: false; 
 export interface PedidoDeConfiguracao {
   baseId?: string;
   nova?: boolean;
-  painel?: 'aparencia' | 'webconnection' | 'atualizacao' | 'sobre';
+  painel?: 'aparencia' | 'webconnection' | 'atualizacao' | 'versoes' | 'sobre';
 }
 
 export interface Aviso {
@@ -40,6 +40,7 @@ export interface ApiDoNavegador {
   /** Versões do Electron, do Chromium embutido e do Node.js em execução, para o Sobre. */
   versoesDaPlataforma(): Promise<VersoesDaPlataforma>;
   listarBases(): Promise<BaseParaTela[]>;
+  novaJanela(): Promise<void>;
   abrirBase(baseId: string): Promise<void>;
   abrirPerfil(baseId: string, usuarioId: string): Promise<void>;
   ativarGuia(id: string): Promise<void>;
@@ -81,6 +82,8 @@ export interface ApiDoNavegador {
   aoMudarWc(cb: (s: SituacaoDoWc) => void): void;
   /** `ativa` é falso fora do app instalado (desenvolvimento): não há o que procurar. */
   atualizacao(): Promise<{ situacao: SituacaoDaAtualizacao; ativa: boolean }>;
+  novidadesDaVersao(): Promise<{ versao: string; notas: string } | null>;
+  confirmarNovidadesDaVersao(): Promise<void>;
   procurarAtualizacao(): Promise<void>;
   reiniciarParaAtualizar(): Promise<void>;
   aoMudarAtualizacao(cb: (s: SituacaoDaAtualizacao) => void): void;

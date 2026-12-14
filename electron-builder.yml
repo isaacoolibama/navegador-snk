@@ -45,6 +45,8 @@ linux:
   category: Development
   syncDesktopName: true
   synopsis: Navegador de bases Sankhya
+releaseInfo:
+  releaseNotesFile: dist/release-notes.md
 publish:
   provider: github
   owner: isaacoolibama

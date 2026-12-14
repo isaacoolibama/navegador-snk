@@ -12,6 +12,7 @@ export interface PosicaoDaJanela {
 
 export interface Preferencias {
   versao: 1;
+  ultimaVersaoComNotas?: string;
   tema: Tema;
   janela?: PosicaoDaJanela;
   ultimoAcesso?: { baseId: string; usuarioId: string | null };
@@ -39,6 +40,7 @@ export async function lerPreferencias(pasta: string): Promise<Preferencias> {
   if (!bruto) return { ...PADRAO };
   const tema = TEMAS.includes(bruto.tema as Tema) ? (bruto.tema as Tema) : 'sistema';
   const prefs: Preferencias = { versao: 1, tema };
+  if (typeof bruto.ultimaVersaoComNotas === 'string' && bruto.ultimaVersaoComNotas) prefs.ultimaVersaoComNotas = bruto.ultimaVersaoComNotas;
   if (ehPosicao(bruto.janela)) prefs.janela = bruto.janela;
   const acesso = bruto.ultimoAcesso;
   if (acesso && typeof acesso.baseId === 'string' && acesso.baseId &&

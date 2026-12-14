@@ -225,3 +225,26 @@ test('sigla do ícone: vazia usa as iniciais; escrita aparece no cabeçalho e no
     await app.close();
   }
 });
+
+test('Versões mostra mudanças da versão instalada e permite consultar as anteriores', async () => {
+  const { app, janela } = await abrirApp(await pastaDeDados());
+  try {
+    await janela.getByRole('button', { name: 'Configuração' }).click();
+    const modal = janela.getByRole('dialog', { name: 'Configuração' });
+    await modal.getByRole('button', { name: 'Versões', exact: true }).click();
+    await expect(modal.getByRole('heading', { name: 'Versões', exact: true })).toBeVisible();
+    const versao = await janela.evaluate(() => window.navegador.versaoDoApp());
+    const entradas = modal.locator('.historico-versoes details');
+    await expect(entradas.first().locator('summary')).toContainText('Versão ' + versao);
+    await expect(entradas.first().locator('summary')).toContainText('Em uso');
+    await expect(entradas.first().locator('.historico-versoes__notas')).toBeVisible();
+
+    const primeiraVersao = entradas.filter({ has: janela.getByText('Versão 0.1.0', { exact: true }) });
+    await expect(primeiraVersao.getByText('Primeira versão pública do Navegador SNK.')).toBeHidden();
+    await primeiraVersao.locator('summary').click();
+    await expect(primeiraVersao.getByText('Primeira versão pública do Navegador SNK.')).toBeVisible();
+    await expect(primeiraVersao.locator('time')).toHaveAttribute('datetime', '2026-12-11');
+  } finally {
+    await app.close();
+  }
+});

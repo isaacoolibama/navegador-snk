@@ -62,3 +62,41 @@ test('o user agent das guias não denuncia o Electron', async () => {
     await base.fechar();
   }
 });
+
+test('nova janela tem suas próprias guias e compartilha o cadastro e a limpeza de credenciais', async () => {
+  const base = await servidorDeBase();
+  const pasta = await pastaDeDados([
+    { id: 'b1', nome: 'Produção', url: base.url, cor: '#E11D48', usuarios: [{ id: 'u1', nome: 'MARIA' }, { id: 'u2', nome: 'SUP' }] },
+  ]);
+  const { app, janela } = await abrirApp(pasta);
+  try {
+    await janela.evaluate(() => window.navegador.abrirPerfil('b1', 'u1'));
+    const [segunda] = await Promise.all([
+      app.waitForEvent('window'),
+      janela.getByRole('button', { name: 'Nova janela' }).click(),
+    ]);
+    await expect(segunda.getByRole('button', { name: 'MARIA' })).toBeVisible();
+    expect(await guias(segunda)).toEqual({ titulos: [], ativa: null });
+    await segunda.evaluate(() => window.navegador.abrirPerfil('b1', 'u2'));
+    await expect.poll(() => guias(segunda)).toEqual({ titulos: ['Produção · SUP'], ativa: 'Produção · SUP' });
+    await expect.poll(() => guias(janela)).toEqual({ titulos: ['Produção · MARIA'], ativa: 'Produção · MARIA' });
+
+    await segunda.evaluate(() => window.navegador.limparCredenciais('b1'));
+    await expect.poll(() => guias(janela)).toEqual({ titulos: [], ativa: null });
+    await expect.poll(() => guias(segunda)).toEqual({ titulos: [], ativa: null });
+
+    await janela.evaluate(() => window.navegador.abrirPerfil('b1', 'u1'));
+    await segunda.evaluate(() => window.navegador.abrirPerfil('b1', 'u2'));
+    await expect.poll(() => guias(segunda)).toEqual({ titulos: ['Produção · SUP'], ativa: 'Produção · SUP' });
+    const guiasDaBase = () => app.evaluate(({ webContents }, url) =>
+      webContents.getAllWebContents().filter((wc) => wc.getURL().startsWith(url)).length, base.url);
+    await expect.poll(guiasDaBase).toBe(2);
+    const primeira = await app.browserWindow(janela);
+    await Promise.all([janela.waitForEvent('close'), primeira.evaluate((j) => j.close())]);
+    await expect.poll(guiasDaBase).toBe(1);
+    await expect.poll(() => guias(segunda)).toEqual({ titulos: ['Produção · SUP'], ativa: 'Produção · SUP' });
+  } finally {
+    await app.close();
+    await base.fechar();
+  }
+});

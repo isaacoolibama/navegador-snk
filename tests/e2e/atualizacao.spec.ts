@@ -32,9 +32,14 @@ test('download em andamento aparece na barra e, pronto, pergunta se reinicia', a
     await expect(versao).toHaveAttribute('title', 'Baixando a versão 0.2.0… 45%');
     await expect(janela.getByRole('alertdialog')).toHaveCount(0);
 
-    await enviar({ estado: 'pronta', versaoNova: '0.2.0' });
+    const notas = '- Nova janela com Ctrl+N\n- A aba mantém o nome do usuário.\n<img alt="teste">';
+    await enviar({ estado: 'pronta', versaoNova: '0.2.0', notas });
     const pergunta = janela.getByRole('alertdialog', { name: 'Reiniciar para atualizar?' });
     await expect(pergunta).toBeVisible();
+    await expect(pergunta.getByRole('heading', { name: 'O que mudou' })).toBeVisible();
+    await expect(pergunta.getByText('Nova janela com Ctrl+N', { exact: false })).toBeVisible();
+    await expect(pergunta.getByText('<img alt="teste">', { exact: false })).toBeVisible();
+    await expect(pergunta.locator('.notas-de-versao img')).toHaveCount(0);
     await expect(pergunta.getByRole('button', { name: 'Reiniciar agora' })).toBeVisible();
     // A pergunta surge sem a pessoa pedir: o foco fica em Depois para um Enter digitado na base não reiniciar o app.
     await expect(pergunta.getByRole('button', { name: 'Depois' })).toBeFocused();
@@ -47,6 +52,7 @@ test('download em andamento aparece na barra e, pronto, pergunta se reinicia', a
     const caixa = janela.getByRole('dialog', { name: 'Versão do Navegador SNK' });
     await expect(caixa).toBeVisible();
     await expect(caixa.getByRole('button', { name: 'Reiniciar agora' })).toBeVisible();
+    await expect(caixa.getByText('A aba mantém o nome do usuário.', { exact: false })).toBeVisible();
   } finally {
     await app.close();
   }

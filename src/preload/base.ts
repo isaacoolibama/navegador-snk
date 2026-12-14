@@ -38,8 +38,14 @@ function preencher(campo: HTMLInputElement, valor: string): void {
   campo.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
 }
 
+let enviandoAutomaticamente = false;
 function enviar(): void {
-  raiz()?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+  enviandoAutomaticamente = true;
+  try {
+    raiz()?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+  } finally {
+    enviandoAutomaticamente = false;
+  }
 }
 
 function esperar<T>(achar: () => T | null, limite = LIMITE_MS): Promise<T | null> {
@@ -111,11 +117,10 @@ async function vigiarEscolhaDeUsuario(usuario: string): Promise<void> {
   modal.querySelector<HTMLButtonElement>('.modal-footer .btn-primary')?.click();
 }
 
-/** Sem senha salva: quando a pessoa envia a senha que digitou, o main guarda até saber se entrou. */
-function capturarSenhaDigitada(login: ShadowRoot, dados: DadosDoLogin): void {
+/** Envia a tentativa ao main, que aguarda a confirmação de entrada no Om. */
+function observarLoginDigitado(login: ShadowRoot, dados: DadosDoLogin): void {
   let usuario = dados.usuario;
   let pararVigia: (() => void) | undefined;
-  let envioAutomatico = false;
   let tentouSenhaSalva = false;
   async function usarSenhaSalva(nome: string): Promise<void> {
     const salva = (await ipcRenderer.invoke('navegador:base:senhaDoUsuarioDigitado', nome)) as string | null;
@@ -123,18 +128,13 @@ function capturarSenhaDigitada(login: ShadowRoot, dados: DadosDoLogin): void {
     const senha = await esperar(() => campoVisivel('#password'));
     if (!senha || senha.value || usuario !== nome) return;
     tentouSenhaSalva = true;
-    envioAutomatico = true;
-    try {
-      preencher(senha, salva);
-      pararVigia?.();
-      pararVigia = vigiarRecusa(login);
-      enviar();
-    } finally {
-      envioAutomatico = false;
-    }
+    preencher(senha, salva);
+    pararVigia?.();
+    pararVigia = vigiarRecusa(login);
+    enviar();
   }
   const capturar = () => {
-    if (envioAutomatico) return;
+    if (enviandoAutomaticamente) return;
     const campoUsuario = campoVisivel('#user');
     const senha = campoVisivel('#password');
     if (!senha) {
@@ -148,7 +148,7 @@ function capturarSenhaDigitada(login: ShadowRoot, dados: DadosDoLogin): void {
     if (!nome || !senha.value) return;
     pararVigia?.();
     pararVigia = vigiarRecusa(login);
-    ipcRenderer.send('navegador:base:digitado', nome, senha.value);
+    ipcRenderer.send('navegador:base:digitado', nome, dados.capturarSenha ? senha.value : null);
   };
   // Algumas telas tratam o clique no botão diretamente e cancelam o submit do formulário.
   let capturouClique = false;
@@ -169,7 +169,7 @@ async function entrar(componente: Element): Promise<void> {
   if (!etapa || !login || !componente.isConnected) return;
   const dados = (await ipcRenderer.invoke('navegador:base:preencher')) as DadosDoLogin | null;
   if (!dados) return;
-  if (dados.capturarSenha) capturarSenhaDigitada(login, dados);
+  observarLoginDigitado(login, dados);
   if (!dados.usuario) return;
 
   if (etapa === 'usuario') {

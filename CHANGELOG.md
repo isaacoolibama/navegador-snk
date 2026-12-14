@@ -9,12 +9,19 @@ seguem [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-14
+
+- A aba mostra o nome do usuário autenticado no Sankhya mesmo quando a senha não é salva.
+- O botão Nova janela e o atalho Ctrl+N abrem outra janela com guias próprias e acesso às mesmas bases cadastradas.
+- O aviso de atualização mostra o que mudou na versão. As novidades também aparecem na primeira abertura após atualizar e nas notas da release no GitHub.
+- A aba Versões, nas Configurações, reúne o histórico e as mudanças de cada versão, mesmo sem internet.
+
 ## [1.0.0] - 2026-12-11
 
 Primeira versão estável. Publicada também para validar a atualização automática a partir da
 0.1.0 instalada.
 
-### Changed
+### Alterações
 
 - Rotinas do GitHub (testes, publicação e Electron novo) com `actions/checkout@v7` e
   `actions/setup-node@v7`, que rodam no Node 24; as versões anteriores usavam o Node 20,
@@ -25,7 +32,7 @@ Primeira versão estável. Publicada também para validar a atualização autom�
 
 Primeira versão pública do Navegador SNK.
 
-### Added
+### Adições
 
 - Início com as bases em cartões ou em lista (nome, endereço, cor ou logo, borda opcional
   na cor da base). Um clique no usuário abre a base autenticada; "Entrar com outro usuário",

@@ -9,6 +9,7 @@ import { icone } from '../icones.ts';
 import { TEXTOS } from '../textos.ts';
 import { botao, el } from '../utilidades.ts';
 import { painelAparencia, painelSobre } from './aparencia.ts';
+import { painelVersoes } from './versoes.ts';
 import { assinatura, cabecalhoDaBase, errosPorCampo, formularioDaBase, paraEntrada, rascunhoDe, type ErrosPorCampo, type Rascunho } from './base.ts';
 
 const T = TEXTOS.configuracao;
@@ -19,6 +20,7 @@ type Selecao = { tipo: 'base'; id: string } | { tipo: 'nova' } | { tipo: 'painel
 /** Painéis do grupo Aplicativo. Outras tarefas registram os seus (Web Connection, Atualização). */
 const PAINEIS: { painel: Painel; rotulo: string; criar: () => Promise<HTMLElement> }[] = [
   { painel: 'aparencia', rotulo: T.aparencia, criar: painelAparencia },
+  { painel: 'versoes', rotulo: T.versoes, criar: painelVersoes },
   { painel: 'sobre', rotulo: T.sobre, criar: painelSobre },
 ];
 

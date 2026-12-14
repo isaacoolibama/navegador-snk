@@ -5,9 +5,10 @@ import { botao, el, novoId } from './utilidades.ts';
 
 export interface PedidoDeConfirmacao {
   titulo: string;
-  texto: string;
+  texto?: string;
+  detalhes?: HTMLElement;
   botao: string;
-  cancelar?: string;
+  cancelar?: string | false;
   perigo?: boolean;
   focarCancelar?: boolean;
 }
@@ -23,7 +24,6 @@ export function confirmar(o: PedidoDeConfirmacao): Promise<boolean> {
     caixa.setAttribute('role', 'alertdialog');
     caixa.setAttribute('aria-modal', 'true');
     caixa.setAttribute('aria-labelledby', idTitulo);
-    caixa.setAttribute('aria-describedby', idTexto);
 
     const titulo = el('h2', 'confirmacao__titulo', o.titulo);
     titulo.id = idTitulo;
@@ -32,13 +32,20 @@ export function confirmar(o: PedidoDeConfirmacao): Promise<boolean> {
       anterior?.focus();
       resolver(sim);
     };
-    const nao = botao(o.cancelar ?? TEXTOS.configuracao.cancelar, 'botao', () => fim(false));
-    const ok = botao(o.botao, `botao ${o.perigo ? 'botao--perigo-cheio' : 'botao--principal'}`, () => fim(true));
+    const nao = o.cancelar === false ? null : botao(o.cancelar ?? TEXTOS.configuracao.cancelar, 'botao', () => fim(false));
+    const ok = botao(o.botao, 'botao ' + (o.perigo ? 'botao--perigo-cheio' : 'botao--principal'), () => fim(true));
     const acoes = el('div', 'confirmacao__acoes');
-    acoes.append(nao, ok);
-    const descricao = el('p', 'confirmacao__texto', o.texto);
-    descricao.id = idTexto;
-    caixa.append(titulo, descricao, acoes);
+    if (nao) acoes.append(nao);
+    acoes.append(ok);
+    caixa.append(titulo);
+    if (o.texto) {
+      const descricao = el('p', 'confirmacao__texto', o.texto);
+      descricao.id = idTexto;
+      caixa.setAttribute('aria-describedby', idTexto);
+      caixa.append(descricao);
+    }
+    if (o.detalhes) caixa.append(o.detalhes);
+    caixa.append(acoes);
     camada.append(caixa);
     camada.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -47,7 +54,7 @@ export function confirmar(o: PedidoDeConfirmacao): Promise<boolean> {
       }
     });
     document.body.append(camada);
-    (o.perigo || o.focarCancelar ? nao : ok).focus();
+    ((o.perigo || o.focarCancelar ? nao : null) ?? ok).focus();
   });
 }
 

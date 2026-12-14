@@ -4,6 +4,7 @@ import { confirmarSobreAGuia } from '../confirmacao.ts';
 import { NOME_DO_APP } from '../../compartilhado/marca.ts';
 import { botao, el } from '../utilidades.ts';
 import { registrarPainel } from './modal.ts';
+import { mostrarAviso } from '../faixa.ts';
 import { abrirCaixaDaBarra } from '../caixaDaBarra.ts';
 
 const T = TEXTOS.atualizacao;
@@ -25,6 +26,12 @@ function linha(rotulo: string, valor: string): HTMLElement {
   return l;
 }
 
+function notasDaVersao(notas: string): HTMLElement {
+  const texto = el('p', 'notas-de-versao', notas.replace(/^[-*] /gm, '• '));
+  texto.tabIndex = 0;
+  return texto;
+}
+
 async function painel(): Promise<HTMLElement> {
   const [{ situacao, ativa }, versao] = await Promise.all([window.navegador.atualizacao(), window.navegador.versaoDoApp()]);
   const p = el('div', 'painel');
@@ -40,13 +47,22 @@ async function painel(): Promise<HTMLElement> {
     procurar.disabled = !ativa || situacao.estado === 'procurando' || situacao.estado === 'baixando';
     acoes.append(procurar);
   }
-  p.append(lista, acoes);
+  p.append(lista);
+  if (situacao.estado === 'pronta' && situacao.notas) {
+    p.append(el('h3', 'notas-de-versao__titulo', T.oQueMudou), notasDaVersao(situacao.notas));
+  }
+  p.append(acoes);
   return p;
 }
 
 /** Pergunta uma vez se reinicia agora, com a guia da base ao fundo. */
-async function perguntarReinicio(versaoNova: string): Promise<void> {
-  const agora = await confirmarSobreAGuia({ titulo: T.perguntaTitulo, texto: T.perguntaTexto(versaoNova), botao: T.reiniciar, cancelar: T.depois, focarCancelar: true });
+async function perguntarReinicio(s: Extract<SituacaoDaAtualizacao, { estado: 'pronta' }>): Promise<void> {
+  const detalhes = s.notas ? el('div') : undefined;
+  if (detalhes && s.notas) detalhes.append(el('h3', 'notas-de-versao__titulo', T.oQueMudou), notasDaVersao(s.notas));
+  const agora = await confirmarSobreAGuia({
+    titulo: T.perguntaTitulo, texto: T.perguntaTexto(s.versaoNova), detalhes,
+    botao: T.reiniciar, cancelar: T.depois, focarCancelar: true,
+  });
   if (agora) await window.navegador.reiniciarParaAtualizar();
 }
 
@@ -93,10 +109,9 @@ async function abrirCaixaDaVersao(botaoDaBarra: HTMLElement, versaoAtual: string
       return;
     }
     if (s.estado === 'pronta') {
-      situacaoEl.append(
-        el('p', 'caixa-versao__texto', T.prontaCaixa(s.versaoNova)),
-        botao(T.reiniciar, 'botao botao--principal', () => void window.navegador.reiniciarParaAtualizar()),
-      );
+      situacaoEl.append(el('p', 'caixa-versao__texto', T.prontaCaixa(s.versaoNova)));
+      if (s.notas) situacaoEl.append(el('h3', 'notas-de-versao__titulo', T.oQueMudou), notasDaVersao(s.notas));
+      situacaoEl.append(botao(T.reiniciar, 'botao botao--principal', () => void window.navegador.reiniciarParaAtualizar()));
       return;
     }
     if (!ativa) {
@@ -153,7 +168,21 @@ function indicadorNaBarra(versaoAtual: string): (s: SituacaoDaAtualizacao) => vo
 }
 
 export function ligarAtualizacao(): void {
-  registrarPainel('atualizacao', T.titulo, painel);
+  registrarPainel('atualizacao', T.titulo, painel, 'versoes');
+  const avisarFalha = (erro: unknown) => {
+    console.error(erro);
+    mostrarAviso({ tipo: 'erro', texto: T.erroAviso });
+  };
+  let filaDeAvisos = window.navegador.novidadesDaVersao().then(async (novidades) => {
+    if (!novidades) return;
+    await confirmarSobreAGuia({
+      titulo: T.novidadesInstaladas(novidades.versao),
+      detalhes: notasDaVersao(novidades.notas),
+      botao: T.fecharNovidades,
+      cancelar: false,
+    });
+    await window.navegador.confirmarNovidadesDaVersao();
+  }).catch(avisarFalha);
   void Promise.all([window.navegador.versaoDoApp(), window.navegador.atualizacao()]).then(([versao, { situacao }]) => {
     const aplicar = indicadorNaBarra(versao);
     aplicar(situacao);
@@ -161,7 +190,9 @@ export function ligarAtualizacao(): void {
       const acabouDeBaixar = s.estado === 'pronta' && document.getElementById('versao-app')?.dataset.estado !== 'pronta';
       aplicar(s);
       atualizarCaixa?.(s);
-      if (acabouDeBaixar && !fecharCaixa) void perguntarReinicio(s.versaoNova);
+      if (acabouDeBaixar && !fecharCaixa) {
+        filaDeAvisos = filaDeAvisos.then(() => perguntarReinicio(s)).catch(avisarFalha);
+      }
       if (document.querySelector('.folha [aria-current] .icone--atualizacao')) abrirPainel();
     });
   });

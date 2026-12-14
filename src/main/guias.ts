@@ -14,12 +14,14 @@ interface Guia {
   baseId: string;
   usuarioId: string | null;
   usuarioSalvoId?: string;
+  nomeAutenticado?: string | null;
   sessaoDoPerfil?: Session;
   view: WebContentsView;
   carregando: boolean;
 }
 
 export interface OpcoesDasGuias {
+  gerenciadores: () => Iterable<GerenciadorDeGuias>;
   preloadDaBase: string;
   logoUrl: (baseId: string) => string | null;
 }
@@ -41,6 +43,7 @@ export class GerenciadorDeGuias {
   private ativa: string | null = null;
   private ocultacoes = new Set<'configuracao' | 'confirmacao'>();
   private ouvintes: Ouvinte[] = [];
+  private aoCriarViewCbs: ((wc: Electron.WebContents) => void)[] = [];
   private aoNavegarCbs: OuvinteDeGuia[] = [];
   private aoFecharCbs: ((guiaId: string) => void)[] = [];
   private limpando = new Set<string>();
@@ -49,16 +52,20 @@ export class GerenciadorDeGuias {
   private readonly janela: BrowserWindow;
   private readonly repo: RepositorioDeBases;
   private readonly opcoes: OpcoesDasGuias;
+  private readonly origensDasBases: () => string[];
 
   constructor(janela: BrowserWindow, repo: RepositorioDeBases, opcoes: OpcoesDasGuias) {
     this.janela = janela;
     this.repo = repo;
     this.opcoes = opcoes;
+    this.origensDasBases = () => repo.listar().map((b) => b.url);
     janela.on('resize', () => this.posicionar());
-  }
-
-  private origensDasBases(): string[] {
-    return this.repo.listar().map((b) => b.url);
+    janela.on('closed', () => {
+      for (const guia of this.guias.splice(0)) {
+        for (const cb of this.aoFecharCbs) cb(guia.id);
+        if (!guia.view.webContents.isDestroyed()) guia.view.webContents.close();
+      }
+    });
   }
 
   /**
@@ -74,8 +81,9 @@ export class GerenciadorDeGuias {
       return existente.id;
     }
     const id = randomUUID();
-    const origens = () => this.origensDasBases();
-    const sessao = usuarioId === null ? prepararSessaoTemporaria(id, origens) : prepararSessaoDoPerfil(baseId, usuarioId, origens);
+    const sessao = usuarioId === null
+      ? prepararSessaoTemporaria(id, this.origensDasBases)
+      : prepararSessaoDoPerfil(baseId, usuarioId, this.origensDasBases);
     const view = this.criarView(sessao);
     const guia: Guia = { id, baseId, usuarioId, view, carregando: true };
     this.configurarNavegacao(guia, base.url);
@@ -97,7 +105,7 @@ export class GerenciadorDeGuias {
   mudarParaSessaoTemporaria(guia: Guia, url: string): boolean {
     if (guia.usuarioId === null || guia.sessaoDoPerfil) return false;
     guia.sessaoDoPerfil = guia.view.webContents.session;
-    const sessao = prepararSessaoTemporaria(guia.id, () => this.origensDasBases());
+    const sessao = prepararSessaoTemporaria(guia.id, this.origensDasBases);
     void this.trocarView(guia, sessao, url).catch((erro: unknown) => registrar('erro', 'Falha ao abrir o login manual', { erro }));
     return true;
   }
@@ -140,9 +148,11 @@ export class GerenciadorDeGuias {
   }
 
   private criarView(sessao: Session): WebContentsView {
-    return new WebContentsView({
+    const view = new WebContentsView({
       webPreferences: { session: sessao, preload: this.opcoes.preloadDaBase, sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
+    for (const cb of this.aoCriarViewCbs) cb(view.webContents);
+    return view;
   }
 
   private trocarView(guia: Guia, sessao: Session, url: string): Promise<void> {
@@ -229,16 +239,23 @@ export class GerenciadorDeGuias {
    * inclusive de usuários que já saíram do cadastro: as partições no disco também contam.
    */
   async limparSessoesDaBase(baseId: string, usuarioIds: string[]): Promise<void> {
-    this.fecharDaBase(baseId);
+    for (const guias of this.opcoes.gerenciadores()) guias.fecharDaBase(baseId);
     const noDisco = await perfisNoDisco(baseId);
     await apagarSessoes(baseId, [...new Set([...usuarioIds, ...noDisco])]);
   }
 
   /** Usuários que saíram do cadastro: fecha as guias deles e apaga as sessões, sem mexer nos outros perfis. */
   async limparSessoesDosPerfis(baseId: string, usuarioIds: string[]): Promise<void> {
-    const doPerfil = (g: Guia) => g.baseId === baseId && [g.usuarioId, g.usuarioSalvoId].some((id) => id && usuarioIds.includes(id));
-    for (const g of this.guias.filter(doPerfil)) this.fechar(g.id);
+    this.fecharDosPerfis(baseId, usuarioIds);
     await apagarSessoes(baseId, usuarioIds);
+  }
+
+  fecharDosPerfis(baseId: string, usuarioIds: string[], excetoGuiaId?: string): void {
+    for (const guias of this.opcoes.gerenciadores()) {
+      const doPerfil = (g: Guia) => g.id !== excetoGuiaId && g.baseId === baseId &&
+        [g.usuarioId, g.usuarioSalvoId].some((id) => id && usuarioIds.includes(id));
+      for (const g of guias.guias.filter(doPerfil)) guias.fechar(g.id);
+    }
   }
 
   proxima(passo: 1 | -1): void {
@@ -249,6 +266,10 @@ export class GerenciadorDeGuias {
 
   porWebContents(wc: Electron.WebContents): Guia | undefined {
     return this.guias.find((g) => g.view.webContents === wc);
+  }
+
+  aoCriarView(cb: (wc: Electron.WebContents) => void): void {
+    this.aoCriarViewCbs.push(cb);
   }
 
   aoNavegar(cb: OuvinteDeGuia): void {
@@ -265,7 +286,11 @@ export class GerenciadorDeGuias {
   }
 
   guiaAtiva(): Guia | undefined {
-    return this.guias.find((g) => g.id === this.ativa);
+    return this.guia(this.ativa);
+  }
+
+  guia(id: string | null): Guia | undefined {
+    return this.guias.find((g) => g.id === id);
   }
 
   ativaId(): string | null {
@@ -291,13 +316,14 @@ export class GerenciadorDeGuias {
       const base = this.repo.obter(g.baseId);
       const usuario = base?.usuarios.find((u) => u.id === (g.usuarioSalvoId ?? g.usuarioId));
       const nome = base?.nome ?? '?';
+      const nomeDoUsuario = g.nomeAutenticado === undefined ? usuario?.nome ?? null : g.nomeAutenticado;
       return {
         id: g.id,
         baseId: g.baseId,
         usuarioId: usuario?.id ?? null,
-        titulo: usuario ? `${nome} · ${usuario.nome}` : nome,
+        titulo: nomeDoUsuario ? `${nome} · ${nomeDoUsuario}` : nome,
         nomeDaBase: nome,
-        nomeDoUsuario: usuario?.nome ?? null,
+        nomeDoUsuario,
         cor: base?.cor ?? '#636366',
         borda: base?.borda === true,
         sigla: base?.sigla ?? null,

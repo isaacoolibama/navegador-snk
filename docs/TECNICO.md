@@ -30,10 +30,15 @@ Custo aceito: pacotes de cerca de 100 MB e uma versão do app a cada Electron no
 **Dados** em `app.getPath('userData')`: `bases.json` (senhas cifradas pelo `safeStorage`),
 `preferencias.json` (tema, posição da janela, última base, pasta do Web Connection) e
 `logos/<id>.png`. Log em `app.getPath('logs')/navegador-snk.log`, sem senhas. Ao iniciar, o
-app reabre a última base usada.
+app reabre a última base usada na primeira janela. O botão “Nova janela”, `Ctrl+N` ou
+uma segunda execução do aplicativo abre outra janela no Início. Cada janela tem suas
+próprias guias. O cadastro, as preferências, as sessões dos perfis cadastrados, o Web
+Connection e o atualizador são compartilhados pelo processo principal.
 
 **Guias.** Abrir pelo usuário reaproveita a guia do perfil, se já estiver aberta. A guia
-mostra o nome do usuário ao lado do nome da base. "Entrar com outro usuário" (rodapé do
+mostra o nome do usuário ao lado do nome da base. No login manual, a guia recebe o nome
+após a entrada em `/mge/system.jsp`, mesmo sem cofre ou sem consentimento para salvar a
+senha. O nome dessa entrada fica na memória da guia. "Entrar com outro usuário" (rodapé do
 cartão) cria sempre uma guia nova em sessão temporária, sem login automático. Depois do
 primeiro login manual, o app oferece guardar usuário e senha; o perfil só é criado com a
 confirmação, mostrada sobre a captura da guia (a `WebContentsView` fica escondida enquanto a
@@ -42,7 +47,7 @@ armazenamento da guia ativa e reabre a base; enquanto isso, a guia fica marcada 
 `limpando`, e a interface mostra uma tela de carregamento no lugar do Início.
 
 **Credenciais.** Cada perfil grava a sessão na partição `persist:perfil-<base>-<usuário>`.
-"Limpar credenciais" (Configuração › base) fecha as guias da base, apaga as partições dos
+"Limpar credenciais" (Configuração › base) fecha as guias da base em todas as janelas, apaga as partições dos
 perfis e as senhas salvas, e mantém os usuários. Excluir a base também apaga essas
 partições. As duas ações apagam todas as partições `perfil-<base>-*` gravadas no disco, não só
 as dos usuários atuais. Excluir um usuário da tabela e salvar fecha as guias dele e apaga a
@@ -59,7 +64,7 @@ texto, no shadow root do login e no `body`.
 
 **Canais** (`src/main/ipc.ts`, função `tratar`): interface → principal em
 `navegador:<nome>`; principal → interface em `navegador:evento:<nome>`. Cada canal só
-responde à janela do app. O preload da guia usa `navegador:base:*` (`src/main/login.ts`),
+responde ao quadro principal da janela que enviou o pedido. O preload da guia usa `navegador:base:*` (`src/main/login.ts`),
 validando quadro principal, origem e caminho da base antes de liberar a senha.
 
 ### Tela de login do Sankhya (mapeada no Om 4.36b223)
@@ -120,13 +125,20 @@ processo principal e a interface só escolhe qual dos dois abrir.
 instalado. Procura ao abrir e a cada 6 h e baixa em segundo plano (`autoDownload`). A
 interface mostra no topo, ao lado do botão de recarregar, "Versão X" com um anel de
 andamento durante o download (`src/renderer/configuracao/atualizacao.ts`). Pronta a versão,
-uma confirmação pergunta se pode reiniciar. Clicar na versão abre uma caixa com o nome e a
-versão do app, que já procura versão nova (com indicador de carregamento) e diz se o app está
+uma confirmação pergunta se pode reiniciar e apresenta as notas da versão. Clicar na versão
+abre uma caixa com o nome e a versão do app, que já procura versão nova (com indicador de
+carregamento) e diz se o app está
 na versão mais recente, se encontrou uma e está baixando, ou se a versão nova está pronta,
 com "Reiniciar agora". Na confirmação de reinício: aceitando, `quitAndInstall(true, true)` instala
 em silêncio e reabre o app; recusando, a instalação acontece ao fechar
 (`autoInstallOnAppQuit`), e a versão nova entra no próximo início. No Linux, a AppImage é
 trocada no mesmo caminho.
+
+O build lê a seção da versão do `CHANGELOG.md` e gera `dist/release-notes.md`. O
+`electron-builder` usa esse arquivo no corpo da release do GitHub e nos metadados da
+atualização. Para versões automáticas sem seção no changelog, as notas informam a
+versão do Electron incluída. Na primeira abertura após atualizar, o app mostra as
+notas incluídas no pacote e guarda nas preferências a versão já visualizada. A aba Versões\nnas Configurações reúne as versões registradas no changelog e pode ser consultada offline.
 
 Se a versão fica pronta com a janela fora de foco (minimizada, oculta ou atrás de outra), uma
 notificação do sistema avisa "Versão X pronta" e o clique reinicia e instala, como "Reiniciar

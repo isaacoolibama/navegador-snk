@@ -29,6 +29,9 @@ export const TEXTOS = {
     editar: (base: string) => `Editar ${base}`,
   },
   configuracao: {
+    versoes: 'Versões',
+    versaoEmUso: 'Em uso',
+    rotuloVersao: (versao: string) => 'Versão ' + versao,
     titulo: 'Configuração',
     fechar: 'Fechar',
     buscar: 'Buscar base',
@@ -181,6 +184,10 @@ export const TEXTOS = {
     dicaBaixando: (nova: string, p: number) => `Baixando a versão ${nova}… ${p}%`,
     dicaPronta: (nova: string) => `Versão ${nova} pronta para instalação. Clique para reiniciar.`,
     perguntaTitulo: 'Reiniciar para atualizar?',
+    oQueMudou: 'O que mudou',
+    novidadesInstaladas: (versao: string) => 'Novidades da versão ' + versao,
+    fecharNovidades: 'Entendi',
+    erroAviso: 'Não foi possível mostrar o aviso de atualização.',
     perguntaTexto: (nova: string) =>
       `A versão ${nova} está pronta para instalação. O ${NOME_DO_APP} será reiniciado. Ao escolher Depois, a atualização será instalada quando o aplicativo for fechado.`,
   },

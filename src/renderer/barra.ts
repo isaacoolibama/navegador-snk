@@ -78,6 +78,9 @@ export function renderizarGuias(guias: GuiaParaTela[], ativaId: string | null): 
 
 export function ligarBarra(): void {
   document.getElementById('botao-inicio')!.addEventListener('click', () => void window.navegador.irParaInicio());
+  document.getElementById('botao-nova-janela')!.addEventListener('click', () => {
+    void window.navegador.novaJanela().catch(() => mostrarAviso({ tipo: 'erro', texto: 'Não foi possível abrir uma nova janela.' }));
+  });
   const recarregar = document.querySelector<HTMLButtonElement>('#botao-recarregar')!;
   recarregar.addEventListener('click', async () => {
     recarregar.disabled = true;

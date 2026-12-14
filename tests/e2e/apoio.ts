@@ -50,10 +50,10 @@ export async function pastaDeDados(bases: BaseDeTeste[] = []): Promise<string> {
   return pasta;
 }
 
-export async function abrirApp(pasta: string): Promise<{ app: ElectronApplication; janela: Page }> {
+export async function abrirApp(pasta: string, cofreDeTeste = true): Promise<{ app: ElectronApplication; janela: Page }> {
   const app = await electron.launch({
     args: ['.', ...(process.env.NSNK_E2E_VISIVEL ? [] : ['--ozone-platform=headless'])],
-    env: { ...process.env, NSNK_DADOS: pasta, NSNK_SEM_WC: '1', NSNK_SEM_ATUALIZACAO: '1', NSNK_TESTE_COFRE: '1' },
+    env: { ...process.env, NSNK_DADOS: pasta, NSNK_SEM_WC: '1', NSNK_SEM_ATUALIZACAO: '1', NSNK_TESTE_COFRE: cofreDeTeste ? '1' : '0' },
   });
   const janela = await app.firstWindow();
   await janela.waitForSelector('#barra', { state: 'attached' });

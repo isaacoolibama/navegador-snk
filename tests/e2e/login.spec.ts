@@ -76,8 +76,10 @@ test('limpar a base após sair preserva a escolha de usuário para a próxima en
     const pergunta = janela.getByRole('alertdialog', { name: 'Salvar senha?' }).filter({ hasText: 'Use a senha de OUTRO em Teste para entrar automaticamente neste computador.' });
     await pergunta.getByRole('button', { name: 'Salvar' }).click();
     await expect.poll(async () => (await guias(janela)).ativa).toBe('Teste · OUTRO');
-    const { bases } = JSON.parse(await readFile(join(pasta, 'bases.json'), 'utf8'));
-    expect(bases[0].usuarios.map((u: { nome: string }) => u.nome)).toEqual(['SUP', 'OUTRO']);
+    await expect.poll(async () => {
+      const { bases } = JSON.parse(await readFile(join(pasta, 'bases.json'), 'utf8'));
+      return bases[0].usuarios.map((u: { nome: string }) => u.nome);
+    }).toEqual(['SUP', 'OUTRO']);
     await recarregar.click();
     await expect(recarregar).toBeEnabled();
     await expect.poll(() => urlDaGuia(app, s.url)).toContain('/mge/system.jsp');
@@ -197,12 +199,15 @@ test('restaura a última base e aprende o primeiro usuário só com consentiment
     await expect.poll(() => naGuia<number>(app, s.url, 'window.__envios')).toBe(1);
     const pergunta = janela.getByRole('alertdialog', { name: 'Salvar senha?' }).filter({ hasText: 'Use a senha de SUP em Teste para entrar automaticamente neste computador.' });
     await expect(pergunta).toBeHidden();
+    expect((await guias(janela)).ativa).toBe('Teste');
     expect(await dadosSalvos()).toEqual([]);
     await preencherEtapa(app, s.url, '#password', 'certa');
     await expect(pergunta).toBeVisible();
+    expect((await guias(janela)).ativa).toBe('Teste · SUP');
     expect(await dadosSalvos()).toEqual([]);
     await pergunta.getByRole('button', { name: 'Agora não' }).click();
     await expect(pergunta).toBeHidden();
+    expect((await guias(janela)).ativa).toBe('Teste · SUP');
     expect(await dadosSalvos()).toEqual([]);
   } finally {
     await app.close();
@@ -216,7 +221,7 @@ test('restaura a última base e aprende o primeiro usuário só com consentiment
     const pergunta = janela.getByRole('alertdialog', { name: 'Salvar senha?' }).filter({ hasText: 'Use a senha de SUP em Teste para entrar automaticamente neste computador.' });
     await pergunta.getByRole('button', { name: 'Salvar' }).click();
     await expect.poll(async () => (await guias(janela)).ativa).toBe('Teste · SUP');
-    expect(await dadosSalvos()).toEqual([{ id: expect.any(String), nome: 'SUP', senhaCifrada: 'dGVzdGU6Y2VydGE=' }]);
+    await expect.poll(dadosSalvos).toEqual([{ id: expect.any(String), nome: 'SUP', senhaCifrada: 'dGVzdGU6Y2VydGE=' }]);
   } finally {
     await app.close();
   }
@@ -248,6 +253,32 @@ test('acesso expirado apaga o usuário salvo e a sessão e reabre a base no logi
     await new Promise((r) => setTimeout(r, 800));
     expect(await naGuia<string>(app, s.url, `document.querySelector('sankhya-login').shadowRoot.querySelector('#user').value`)).toBe('');
     expect(await naGuia<string>(app, s.url, 'window.__usuarioRecebido')).toBe('');
+  } finally {
+    await app.close();
+    await s.fechar();
+  }
+});
+
+test('sem cofre, mostra o usuário autenticado e atualiza a guia depois de sair', async () => {
+  const s = await servidorDeLogin();
+  const pasta = await pastaDeDados([{ id: 'b1', nome: 'Teste', url: s.url, cor: '#F59E0B', usuarios: [] }]);
+  const { app, janela } = await abrirApp(pasta, false);
+  try {
+    await app.evaluate(({ safeStorage }) => { safeStorage.isEncryptionAvailable = () => false; });
+    expect(await janela.evaluate(() => window.navegador.cofreDisponivel())).toBe(false);
+    await janela.getByRole('button', { name: 'Abrir Teste', exact: true }).click();
+    await preencherEtapa(app, s.url, '#user', 'maria');
+    await preencherEtapa(app, s.url, '#password', 'certa');
+    await expect.poll(async () => (await guias(janela)).ativa).toBe('Teste · MARIA');
+    await expect(janela.getByRole('alertdialog', { name: 'Salvar senha?' })).toBeHidden();
+
+    await naGuia(app, s.url, `document.querySelector('#sair').click()`);
+    await expect.poll(async () => (await guias(janela)).ativa).toBe('Teste');
+    await preencherEtapa(app, s.url, '#user', 'outro');
+    await preencherEtapa(app, s.url, '#password', 'certa');
+    await expect.poll(async () => (await guias(janela)).ativa).toBe('Teste · OUTRO');
+    const { bases } = JSON.parse(await readFile(join(pasta, 'bases.json'), 'utf8'));
+    expect(bases[0].usuarios).toEqual([]);
   } finally {
     await app.close();
     await s.fechar();

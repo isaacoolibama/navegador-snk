@@ -104,7 +104,7 @@ export type SituacaoDaAtualizacao =
   | { estado: 'atualizado'; versao: string }
   | { estado: 'procurando' }
   | { estado: 'baixando'; progresso: number; versaoNova: string }
-  | { estado: 'pronta'; versaoNova: string }
+  | { estado: 'pronta'; versaoNova: string; notas?: string }
   | { estado: 'sem-conexao' }
   | { estado: 'erro'; mensagem: string };
 

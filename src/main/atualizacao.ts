@@ -1,3 +1,4 @@
+import type { UpdateInfo } from 'electron-updater';
 import type { SituacaoDaAtualizacao } from './dados/modelo.ts';
 import type { NivelDeLog } from './log.ts';
 
@@ -19,6 +20,15 @@ export interface DependenciasDoAtualizador {
 const SEIS_HORAS = 6 * 60 * 60 * 1000;
 const SEM_REDE = /ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_NETWORK_CHANGED|ERR_CONNECTION|ENOTFOUND|ETIMEDOUT|ECONNREFUSED|ECONNRESET|EAI_AGAIN/;
 
+function textoDasNotas(notas: UpdateInfo['releaseNotes']): string | undefined {
+  if (typeof notas === 'string') return notas.trim() || undefined;
+  if (!Array.isArray(notas)) return undefined;
+  return notas.flatMap((nota) => {
+    if (typeof nota?.version !== 'string' || typeof nota.note !== 'string' || !nota.note.trim()) return [];
+    return [nota.version + '\n' + nota.note.trim()];
+  }).join('\n\n') || undefined;
+}
+
 /**
  * Atualização pelo GitHub Releases: procura ao abrir e a cada 6 h, baixa em segundo plano e
  * instala ao reiniciar ou, se a pessoa preferir depois, ao fechar o app. A versão nova traz o
@@ -29,6 +39,7 @@ export class Atualizador {
   private ouvintes: ((s: SituacaoDaAtualizacao) => void)[] = [];
   private relogio: NodeJS.Timeout | null = null;
   private versaoNova = '';
+  private notasDaVersaoNova: string | undefined;
   private readonly d: DependenciasDoAtualizador;
 
   constructor(deps: DependenciasDoAtualizador) {
@@ -38,13 +49,17 @@ export class Atualizador {
     au.autoDownload = true;
     au.autoInstallOnAppQuit = true;
     au.on('checking-for-update', () => this.mudar({ estado: 'procurando' }));
-    au.on('update-available', (info: { version: string }) => {
+    au.on('update-available', (info: UpdateInfo) => {
       this.versaoNova = info.version;
+      this.notasDaVersaoNova = textoDasNotas(info.releaseNotes);
       this.mudar({ estado: 'baixando', progresso: 0, versaoNova: info.version });
     });
     au.on('update-not-available', () => this.mudar({ estado: 'atualizado', versao: deps.versaoAtual }));
     au.on('download-progress', (p: { percent: number }) => this.mudar({ estado: 'baixando', progresso: Math.round(p.percent), versaoNova: this.versaoNova }));
-    au.on('update-downloaded', (info: { version: string }) => this.mudar({ estado: 'pronta', versaoNova: info.version }));
+    au.on('update-downloaded', (info: UpdateInfo) => {
+      const notas = textoDasNotas(info.releaseNotes) ?? (this.versaoNova === info.version ? this.notasDaVersaoNova : undefined);
+      this.mudar({ estado: 'pronta', versaoNova: info.version, ...(notas ? { notas } : {}) });
+    });
     au.on('error', (erro: Error) => this.falhou(erro));
   }
 

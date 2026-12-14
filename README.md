@@ -85,7 +85,9 @@ recusando, a versão nova entra no próximo início.
 
 - **Bases em cartões ou em lista.** Cada base tem nome, endereço, cor ou logo próprio. Um
   clique no usuário abre a base já autenticada; "Entrar com outro usuário" abre uma guia nova
-  sem login automático. Cada guia mostra o usuário em uso.
+  sem login automático. Cada guia mostra o usuário autenticado, mesmo sem salvar a senha.
+- **Múltiplas janelas.** Use o botão “Nova janela” na barra ou `Ctrl+N` para abrir outra
+  janela no Início, com suas próprias guias e acesso às mesmas bases cadastradas.
 - **Login automático seguro.** As senhas ficam cifradas pelo cofre do sistema operacional
   (DPAPI no Windows, KWallet ou Chaveiro do GNOME no Linux) e só são entregues à página da
   própria base. Senha recusada não é repetida, para não bloquear o usuário no Sankhya.

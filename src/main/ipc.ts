@@ -1,4 +1,4 @@
-import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { app, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { paraTela, type EntradaDeBase } from './dados/modelo.ts';
 import { EntradaInvalidaError } from './dados/repositorio.ts';
 import type { Cofre } from './cofre.ts';
@@ -10,6 +10,7 @@ export interface DependenciasDoIpc {
   janela: BrowserWindow;
   repo: RepositorioDeBases;
   guias: GerenciadorDeGuias;
+  avisarBases: () => void;
   logoUrl: (baseId: string) => string | null;
 }
 
@@ -20,7 +21,7 @@ function texto(v: unknown, campo: string): string {
 
 /** Registra um canal só para a janela do app: pedidos de outra origem são recusados. */
 export function tratar(janela: BrowserWindow, canal: string, fn: (...args: unknown[]) => unknown): void {
-  ipcMain.handle(`navegador:${canal}`, async (e: IpcMainInvokeEvent, ...args: unknown[]) => {
+  janela.webContents.ipc.handle(`navegador:${canal}`, async (e: IpcMainInvokeEvent, ...args: unknown[]) => {
     if (e.sender !== janela.webContents || e.senderFrame !== janela.webContents.mainFrame) throw new Error('Origem não autorizada.');
     try {
       return await fn(...args);
@@ -56,11 +57,7 @@ export function registrarIpcDasGuias({ janela, repo, guias, logoUrl }: Dependenc
 }
 
 /** Cadastro de bases pelo modal de configuração. */
-export function registrarIpcDaConfiguracao({ janela, repo, guias, logoUrl }: DependenciasDoIpc, cofre: Cofre): void {
-  const avisarBases = () => {
-    enviar(janela, 'bases');
-    guias.avisar();
-  };
+export function registrarIpcDaConfiguracao({ janela, repo, guias, logoUrl, avisarBases }: DependenciasDoIpc, cofre: Cofre): void {
   tratar(janela, 'cofreDisponivel', () => cofre.disponivel());
   tratar(janela, 'salvarBase', async (entrada) => {
     try {

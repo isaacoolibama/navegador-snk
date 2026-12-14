@@ -944,6 +944,7 @@ button {
 .icone--aparencia { background: linear-gradient(90deg, #101922 50%, #eef3f6 50%); box-shadow: inset 0 0 0 1px var(--separador); }
 .icone--webconnection { background: url('imagens/webconnection.png') center / cover no-repeat; }
 .icone--atualizacao { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M7 10l5 5 5-5M5 20h14'/%3E%3C/svg%3E") center / 14px no-repeat, #16a34a; }
+.icone--versoes { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M12 8v4l3 2'/%3E%3C/svg%3E") center / 15px no-repeat, #475569; }
 .icone--sobre { background: url('imagens/icone.png') center / cover no-repeat; }
 
 .conteudo {
@@ -1564,6 +1565,61 @@ button {
 .confirmacao__texto {
   margin: 0 0 18px;
   color: var(--texto-2);
+}
+.historico-versoes {
+  display: grid;
+  gap: 10px;
+}
+.historico-versoes__entrada {
+  border: 1px solid var(--separador);
+  border-radius: 10px;
+  background: var(--cartao);
+}
+.historico-versoes__resumo {
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.historico-versoes__instalada,
+.historico-versoes__data {
+  margin-inline-start: 12px;
+  color: var(--texto-2);
+  font-size: 12px;
+}
+.historico-versoes__notas {
+  border-top: 1px solid var(--separador);
+  padding: 12px 14px;
+  color: var(--texto-2);
+  line-height: 1.5;
+}
+.historico-versoes__notas > :first-child { margin-top: 0; }
+.historico-versoes__notas > :last-child { margin-bottom: 0; }
+.historico-versoes__notas ul { padding-inline-start: 20px; }
+.historico-versoes__notas li { white-space: pre-line; }
+.historico-versoes__notas li + li { margin-top: 4px; }
+
+.notas-de-versao__titulo {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.notas-de-versao {
+  max-height: min(35vh, 220px);
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--texto-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.confirmacao__caixa:has(.notas-de-versao) {
+  width: min(520px, calc(100% - 40px));
+}
+.confirmacao__caixa .notas-de-versao {
+  margin-bottom: 18px;
+}
+.caixa-versao__situacao .notas-de-versao__titulo {
+  margin: 0;
 }
 .confirmacao__acoes {
   display: flex;

@@ -51,6 +51,23 @@ test('download concluído fica pronta', () => {
   assert.deepEqual(a.situacao(), { estado: 'pronta', versaoNova: '1.0.1' });
 });
 
+test('a versão pronta mantém as notas recebidas no início do download', () => {
+  const { ee, a } = falso();
+  ee.emit('update-available', { version: '1.1.0', releaseNotes: '- Nova janela' });
+  ee.emit('download-progress', { percent: 61 });
+  ee.emit('update-downloaded', { version: '1.1.0' });
+  assert.deepEqual(a.situacao(), { estado: 'pronta', versaoNova: '1.1.0', notas: '- Nova janela' });
+});
+
+test('a versão pronta usa as notas do download e não reutiliza notas de outra versão', () => {
+  const { ee, a } = falso();
+  ee.emit('update-available', { version: '1.1.0', releaseNotes: '- Nova janela' });
+  ee.emit('update-downloaded', { version: '1.2.0', releaseNotes: [{ version: '1.2.0', note: 'Novo recurso' }] });
+  assert.deepEqual(a.situacao(), { estado: 'pronta', versaoNova: '1.2.0', notas: '1.2.0\nNovo recurso' });
+  ee.emit('update-downloaded', { version: '1.3.0' });
+  assert.deepEqual(a.situacao(), { estado: 'pronta', versaoNova: '1.3.0' });
+});
+
 test('reiniciar instala sem mostrar o instalador e abre o app de novo', () => {
   const { ee, a, chamadas } = falso();
   ee.emit('update-downloaded', { version: '1.0.1' });
