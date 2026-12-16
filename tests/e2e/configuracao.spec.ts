@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { abrirApp, guias, pastaDeDados, servidorDeBase } from './apoio.ts';
+import { abrirApp, abrirConfiguracaoPeloMenu, guias, pastaDeDados, servidorDeBase } from './apoio.ts';
 
 const modal = (j: Page) => j.getByRole('dialog', { name: 'Configuração' });
 
@@ -65,7 +65,7 @@ test('endereço inválido mostra o erro sob o campo e não salva', async () => {
 test('fechar com alteração pergunta antes de descartar', async () => {
   const { app, janela } = await abrirApp(await pastaDeDados([{ id: 'b1', nome: 'Produção', url: 'https://erp.exemplo.com.br/mge/', cor: '#E11D48', usuarios: [{ id: 'u1', nome: 'MARIA' }] }]));
   try {
-    await janela.getByRole('button', { name: 'Configuração' }).click();
+    await abrirConfiguracaoPeloMenu(janela);
     const m = modal(janela);
     // O cartão Nova base do Início fica fora do alcance: só o da lateral existe.
     await expect(janela.getByRole('button', { name: 'Nova base', exact: true })).toHaveCount(1);
@@ -91,7 +91,7 @@ test('excluir base confirma, apaga o cartão e fecha as guias dela', async () =>
   try {
     await janela.evaluate(() => window.navegador.abrirPerfil('b1', 'u1'));
     await expect.poll(async () => (await guias(janela)).titulos).toEqual(['Teste · SUP']);
-    await janela.getByRole('button', { name: 'Configuração' }).click();
+    await abrirConfiguracaoPeloMenu(janela);
     const m = modal(janela);
     await m.getByRole('button', { name: 'Excluir base' }).click();
     const pergunta = janela.getByRole('alertdialog', { name: 'Excluir base Teste?' });
@@ -112,7 +112,7 @@ test('o modal esconde a guia ativa e mostra a captura dela ao fundo', async () =
   try {
     await janela.evaluate(() => window.navegador.abrirPerfil('b1', 'u1'));
     await expect.poll(async () => (await guias(janela)).ativa).toBe('Teste · SUP');
-    await janela.getByRole('button', { name: 'Configuração' }).click();
+    await abrirConfiguracaoPeloMenu(janela);
     const visiveis = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.contentView.children.filter((v) => v.getVisible()).length);
     await expect.poll(visiveis).toBe(0);
     await expect(janela.locator('#fundo-captura')).toHaveAttribute('src', /^data:image\/png/);
@@ -128,7 +128,7 @@ test('Aparência troca o tema e a escolha vale após reiniciar', async () => {
   const pasta = await pastaDeDados();
   let { app, janela } = await abrirApp(pasta);
   try {
-    await janela.getByRole('button', { name: 'Configuração' }).click();
+    await abrirConfiguracaoPeloMenu(janela);
     const m = modal(janela);
     await m.getByRole('button', { name: 'Aparência' }).click();
     await m.getByRole('radio', { name: 'Claro' }).check();
@@ -144,10 +144,31 @@ test('Aparência troca o tema e a escolha vale após reiniciar', async () => {
   }
 });
 
+test('Aparência troca a marcação da guia ativa e a escolha vale após reiniciar', async () => {
+  const pasta = await pastaDeDados();
+  let { app, janela } = await abrirApp(pasta);
+  try {
+    await expect.poll(() => janela.evaluate(() => document.documentElement.dataset.estiloGuia)).toBe('ponto');
+    await abrirConfiguracaoPeloMenu(janela);
+    const m = modal(janela);
+    await m.getByRole('button', { name: 'Aparência' }).click();
+    await m.getByRole('radio', { name: 'Faixa à esquerda' }).check();
+    await expect.poll(() => janela.evaluate(() => document.documentElement.dataset.estiloGuia)).toBe('faixa');
+  } finally {
+    await app.close();
+  }
+  ({ app, janela } = await abrirApp(pasta));
+  try {
+    await expect.poll(() => janela.evaluate(() => document.documentElement.dataset.estiloGuia)).toBe('faixa');
+  } finally {
+    await app.close();
+  }
+});
+
 test('Esc fecha a configuração mesmo depois de trocar de painel pela lateral', async () => {
   const { app, janela: w } = await abrirApp(await pastaDeDados([]));
   try {
-    await w.getByRole('button', { name: 'Configuração' }).click();
+    await abrirConfiguracaoPeloMenu(w);
     await w.getByRole('button', { name: 'Aparência' }).click();
     await w.keyboard.press('Escape');
     await expect(w.getByRole('dialog', { name: 'Configuração' })).toHaveCount(0);
@@ -160,7 +181,7 @@ test('usuários em tabela: Login automático marca senha salva; desmarcar apaga 
   const pasta = await pastaDeDados([{ id: 'b1', nome: 'Produção', url: 'https://erp.exemplo.com.br/mge/', cor: '#E11D48', usuarios: [{ id: 'u1', nome: 'MARIA', senha: 'x' }, { id: 'u2', nome: 'SUP' }] }]);
   const { app, janela } = await abrirApp(pasta);
   try {
-    await janela.getByRole('button', { name: 'Configuração' }).click();
+    await abrirConfiguracaoPeloMenu(janela);
     const m = modal(janela);
     const tabela = m.getByRole('table', { name: 'Usuários' });
     await expect(tabela.getByRole('columnheader')).toHaveText(['Usuário', 'Senha', 'Login automático', 'Excluir']);
@@ -229,7 +250,7 @@ test('sigla do ícone: vazia usa as iniciais; escrita aparece no cabeçalho e no
 test('Versões mostra mudanças da versão instalada e permite consultar as anteriores', async () => {
   const { app, janela } = await abrirApp(await pastaDeDados());
   try {
-    await janela.getByRole('button', { name: 'Configuração' }).click();
+    await abrirConfiguracaoPeloMenu(janela);
     const modal = janela.getByRole('dialog', { name: 'Configuração' });
     await modal.getByRole('button', { name: 'Versões', exact: true }).click();
     await expect(modal.getByRole('heading', { name: 'Versões', exact: true })).toBeVisible();

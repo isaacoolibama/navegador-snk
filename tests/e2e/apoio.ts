@@ -68,3 +68,21 @@ export async function guias(janela: Page): Promise<{ titulos: string[]; ativa: s
     return { titulos: itens.map((i) => i.dataset.titulo ?? ''), ativa: ativa?.dataset.titulo ?? null };
   });
 }
+
+/** Abre o menu da barra e devolve o diálogo. */
+export async function abrirMenuDaBarra(janela: Page): Promise<ReturnType<Page['getByRole']>> {
+  await janela.getByRole('button', { name: 'Menu', exact: true }).click();
+  return janela.getByRole('dialog', { name: 'Menu' });
+}
+
+/** Abre a Configuração pelo menu da barra. */
+export async function abrirConfiguracaoPeloMenu(janela: Page): Promise<void> {
+  const menu = await abrirMenuDaBarra(janela);
+  await menu.getByRole('button', { name: 'Configurações', exact: true }).click();
+}
+
+/** Clica numa ação do menu da barra (fecha o menu ao acionar). */
+export async function acaoDoMenu(janela: Page, nome: string | RegExp): Promise<void> {
+  const menu = await abrirMenuDaBarra(janela);
+  await menu.getByRole('button', { name: nome }).click();
+}

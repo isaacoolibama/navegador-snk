@@ -5,9 +5,11 @@ import { join } from 'node:path';
 import type { RepositorioDeBases } from './dados/repositorio.ts';
 import type { GuiaParaTela } from './dados/modelo.ts';
 import { registrar } from './log.ts';
+import { ALTURA_DA_MOLDURA } from './moldura.ts';
 import { particaoDoPerfil, prepararSessaoDoPerfil, prepararSessaoTemporaria } from './sessao.ts';
 
-export const ALTURA_DA_BARRA = 44;
+/** Alinhada a `--altura-barra` / overlay da moldura. */
+export const ALTURA_DA_BARRA = ALTURA_DA_MOLDURA;
 
 interface Guia {
   id: string;

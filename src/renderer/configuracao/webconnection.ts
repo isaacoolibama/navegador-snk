@@ -144,10 +144,17 @@ async function painel(redesenhar: Redesenhar): Promise<HTMLElement> {
   return p;
 }
 
-/** Caixa do Web Connection, aberta pelo ícone da barra, com o mesmo conteúdo do painel. */
+/** Caixa do Web Connection, aberta pelo menu da barra, com o mesmo conteúdo do painel. */
 let caixaAberta: { fechar: () => void; redesenhar: Redesenhar } | null = null;
+let ultimaSituacao: SituacaoDoWc | null = null;
 
-async function abrirCaixaDoWc(ancora: HTMLElement): Promise<void> {
+/** Resumo curto para a linha do menu da barra. */
+export function situacaoWcResumida(): string {
+  if (!ultimaSituacao) return T.curto.parado;
+  return ultimaSituacao.estado === 'ligado' ? `${T.curto.ligado} (${ultimaSituacao.versao})` : T.curto[ultimaSituacao.estado];
+}
+
+export async function abrirCaixaDoWc(ancora: HTMLElement): Promise<void> {
   if (caixaAberta) return caixaAberta.fechar();
   const { caixa, fechar } = await abrirCaixaDaBarra(ancora, T.nome, 'caixa-wc', () => (caixaAberta = null));
   // Estados mudam em sequência (baixando 10%, 20%…): só o desenho mais recente entra na caixa.
@@ -165,23 +172,13 @@ async function abrirCaixaDoWc(ancora: HTMLElement): Promise<void> {
   redesenhar();
 }
 
-/** Ícone na barra: colorido no ar, cinza fora; ponto âmbar ou vermelho em andamento ou erro. O clique abre a caixa. */
+/** Painel na Configuração e estado para o menu da barra (sem ícone solto na faixa). */
 export function ligarWebConnection(): void {
   registrarPainel('webconnection', T.titulo, () => painel(redesenharNaConfiguracao));
-  const lugar = document.getElementById('luz-wc')!;
-  const b = botao('', 'acao luz', () => void abrirCaixaDoWc(b));
-  // Colorido em execução, cinza fora dela.
-  const icone = logoOficial('luz__icone');
-  const ponto = el('span', 'luz__ponto');
-  ponto.setAttribute('aria-hidden', 'true');
-  b.append(icone, ponto);
-  lugar.replaceWith(b);
-  b.id = 'luz-wc';
   const aplicar = (s: SituacaoDoWc) => {
-    b.dataset.cor = cor(s);
-    const nome = `${T.titulo}: ${T.curto[s.estado]}`;
-    b.setAttribute('aria-label', nome);
-    b.title = s.estado === 'ligado' ? `${nome} (${s.versao})` : `${nome}. ${textoDaSituacao(s)}`;
+    ultimaSituacao = s;
+    const menu = document.getElementById('botao-menu-barra');
+    if (menu) menu.dataset.wc = cor(s);
     caixaAberta?.redesenhar();
     if (document.querySelector('.folha [aria-current] .icone--webconnection')) redesenharNaConfiguracao();
   };

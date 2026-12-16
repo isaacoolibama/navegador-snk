@@ -47,7 +47,7 @@ const camada = () => document.getElementById('camada-modal')!;
 
 /** Com o modal aberto, o que está por trás sai do Tab e do leitor de tela. Os botões da janela continuam. */
 function fundoInerte(inerte: boolean): void {
-  for (const seletor of ['#inicio', '.guias', '.acoes', '#busca']) {
+  for (const seletor of ['#inicio', '.guias', '#botao-menu-barra', '#busca']) {
     const alvo = document.querySelector<HTMLElement>(seletor);
     if (!alvo) continue;
     alvo.inert = inerte;
@@ -125,16 +125,22 @@ function lateral(): HTMLElement {
 
   const mais = el('span', 'logo logo--mini logo--mais');
   mais.append(icone('mais'));
-  const aplicativo = PAINEIS.map((p) =>
-    itemLateral(p.rotulo, el('span', `icone icone--${p.painel}`), e.selecao.tipo === 'painel' && e.selecao.painel === p.painel, () => void irPara({ tipo: 'painel', painel: p.painel })),
+  const listaApp = el('div', 'lateral__lista');
+  listaApp.append(
+    ...PAINEIS.map((p) =>
+      itemLateral(p.rotulo, el('span', `icone icone--${p.painel}`), e.selecao.tipo === 'painel' && e.selecao.painel === p.painel, () => void irPara({ tipo: 'painel', painel: p.painel })),
+    ),
   );
+  const listaAcoes = el('div', 'lateral__lista');
+  listaAcoes.append(itemLateral(T.novaBase, mais, e.selecao.tipo === 'nova', () => void irPara({ tipo: 'nova' })));
+  const grupoApp = el('h3', 'lateral__grupo lateral__grupo--separado', T.grupoAplicativo);
   aside.append(
     busca,
     el('h3', 'lateral__grupo', T.grupoBases),
     lista,
-    itemLateral(T.novaBase, mais, e.selecao.tipo === 'nova', () => void irPara({ tipo: 'nova' })),
-    el('h3', 'lateral__grupo', T.grupoAplicativo),
-    ...aplicativo,
+    listaAcoes,
+    grupoApp,
+    listaApp,
   );
   return aside;
 }
@@ -331,11 +337,10 @@ export async function fecharConfiguracao(): Promise<void> {
   // Só o que era deste modal: se ele já foi reaberto nesse meio-tempo, o novo fica.
   for (const filho of saindo) filho.remove();
   if (!estado) delete raiz.dataset.entrada;
-  document.getElementById('botao-configuracao')?.focus();
+  document.getElementById('botao-menu-barra')?.focus();
 }
 
 export function ligarConfiguracao(): void {
-  document.getElementById('botao-configuracao')!.addEventListener('click', () => void abrirConfiguracao());
   document.addEventListener('navegador:abrir-configuracao', (e) => void abrirConfiguracao((e as CustomEvent<PedidoDeConfiguracao>).detail));
   window.navegador.aoAbrirConfiguracao((pedido) => void abrirConfiguracao(pedido));
 }

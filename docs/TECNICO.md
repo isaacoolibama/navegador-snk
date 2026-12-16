@@ -1,7 +1,7 @@
 # Navegador SNK — documentação técnica
 
 > **Classificação:** Público · **Situação do conteúdo:** Vigente
-> **Documentação:** 1.0.0 · **Software:** 1.0.0 · **Atualizado:** 2026-12-11
+> **Documentação:** 1.0.0 · **Software:** 1.2.0 · **Atualizado:** 2026-12-16
 > **Fonte única de:** arquitetura, segurança, testes, publicação, interface e limitações
 
 ## 1. Decisão de plataforma
@@ -28,7 +28,7 @@ Custo aceito: pacotes de cerca de 100 MB e uma versão do app a cada Electron no
 | Preload da guia | `src/preload/base.ts` | Preenche o login; não expõe nada à página |
 
 **Dados** em `app.getPath('userData')`: `bases.json` (senhas cifradas pelo `safeStorage`),
-`preferencias.json` (tema, posição da janela, última base, pasta do Web Connection) e
+`preferencias.json` (tema, marcação da guia ativa, posição da janela, última base, pasta do Web Connection) e
 `logos/<id>.png`. Log em `app.getPath('logs')/navegador-snk.log`, sem senhas. Ao iniciar, o
 app reabre a última base usada na primeira janela. O botão “Nova janela”, `Ctrl+N` ou
 uma segunda execução do aplicativo abre outra janela no Início. Cada janela tem suas
@@ -36,9 +36,12 @@ próprias guias. O cadastro, as preferências, as sessões dos perfis cadastrado
 Connection e o atualizador são compartilhados pelo processo principal.
 
 **Guias.** Abrir pelo usuário reaproveita a guia do perfil, se já estiver aberta. A guia
-mostra o nome do usuário ao lado do nome da base. No login manual, a guia recebe o nome
-após a entrada em `/mge/system.jsp`, mesmo sem cofre ou sem consentimento para salvar a
-senha. O nome dessa entrada fica na memória da guia. "Entrar com outro usuário" (rodapé do
+mostra o nome da base e, quando há usuário, a pill com o nome embaixo. A marcação da
+guia ativa (fundo, linha, faixa, fundo na cor ou ponto) fica em Configuração › Aparência.
+As guias têm largura fixa; as que não cabem na barra abrem numa lista suspensa.
+As ações da faixa (configuração, Web Connection, limpar dados, nova janela, versão) abrem pelo menu da barra.
+No login manual, a guia recebe o nome após a entrada em `/mge/system.jsp`, mesmo sem
+cofre ou sem consentimento para salvar a senha. O nome dessa entrada fica na memória da guia. "Entrar com outro usuário" (rodapé do
 cartão) cria sempre uma guia nova em sessão temporária, sem login automático. Depois do
 primeiro login manual, o app oferece guardar usuário e senha; o perfil só é criado com a
 confirmação, mostrada sobre a captura da guia (a `WebContentsView` fica escondida enquanto a
@@ -138,7 +141,9 @@ O build lê a seção da versão do `CHANGELOG.md` e gera `dist/release-notes.md
 `electron-builder` usa esse arquivo no corpo da release do GitHub e nos metadados da
 atualização. Para versões automáticas sem seção no changelog, as notas informam a
 versão do Electron incluída. Na primeira abertura após atualizar, o app mostra as
-notas incluídas no pacote e guarda nas preferências a versão já visualizada. A aba Versões\nnas Configurações reúne as versões registradas no changelog e pode ser consultada offline.
+novidades estruturadas de `src/renderer/dados/novidades.ts` (título, ícone e texto) e
+guarda nas preferências a versão já visualizada. A aba Versões nas Configurações usa a
+mesma fonte e pode ser consultada offline. O `CHANGELOG.md` alimenta só o GitHub Releases.
 
 Se a versão fica pronta com a janela fora de foco (minimizada, oculta ou atrás de outra), uma
 notificação do sistema avisa "Versão X pronta" e o clique reinicia e instala, como "Reiniciar
@@ -149,8 +154,9 @@ notificação sairia sem o nome e o ícone do app.
 
 ### Moldura e integração com o sistema
 
-- Windows e Linux: moldura do próprio sistema, com título e botões numa barra acima das guias,
-  no tema configurado no Windows, no KDE ou no GNOME (`src/main/moldura.ts`).
+- Windows e Linux: moldura unificada (`src/main/moldura.ts`). No Windows:
+  `titleBarStyle: 'hidden'` + `titleBarOverlay`. No Linux: `frame: false` com min/max/fechar
+  na barra — assim, ao maximizar, a janela encosta nas bordas sem cantos arredondados.
 - Linux: o app grava `~/.local/share/applications/navegador-snk.desktop` e o ícone em
   `~/.local/share/icons/hicolor/256x256/apps/`, para o Wayland achar o ícone da janela
   (`src/main/integracaoLinux.ts`). Os testes não gravam fora da pasta isolada.

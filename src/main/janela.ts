@@ -2,13 +2,15 @@ import { BrowserWindow, screen } from 'electron';
 import { join } from 'node:path';
 import { NOME_DO_APP } from '../compartilhado/marca.ts';
 import type { PosicaoDaJanela } from './dados/preferencias.ts';
-import { opcoesDaMoldura } from './moldura.ts';
+import { coresDoOverlay, opcoesDaMoldura } from './moldura.ts';
 
 const LARGURA_PADRAO = 1280;
 const ALTURA_PADRAO = 800;
 
 // Cor de `--fundo` durante a transição entre a moldura nativa e o conteúdo.
 export const FUNDO_DA_JANELA = { claro: '#eef3f6', escuro: '#101922' } as const;
+
+export { coresDoOverlay };
 
 /** A posição salva só vale se ainda cair dentro de algum monitor. */
 function posicaoValida(p: PosicaoDaJanela | undefined): p is PosicaoDaJanela {
@@ -24,7 +26,7 @@ export function criarJanela(raiz: string, posicao: PosicaoDaJanela | undefined, 
     ...(p ? { x: p.x, y: p.y } : {}),
     minWidth: 900,
     minHeight: 600,
-    ...opcoesDaMoldura(),
+    ...opcoesDaMoldura(tema),
     backgroundColor: FUNDO_DA_JANELA[tema],
     title: NOME_DO_APP,
     icon: icone,

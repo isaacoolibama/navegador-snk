@@ -5,6 +5,15 @@
 
 export type Tema = 'sistema' | 'claro' | 'escuro';
 
+/** Como a guia em uso se destaca na barra. */
+export type EstiloDaGuiaAtiva = 'fundo' | 'linha' | 'faixa' | 'tingido' | 'ponto';
+
+export const ESTILOS_DA_GUIA_ATIVA: readonly EstiloDaGuiaAtiva[] = ['fundo', 'linha', 'faixa', 'tingido', 'ponto'];
+
+export function ehEstiloDaGuiaAtiva(valor: unknown): valor is EstiloDaGuiaAtiva {
+  return typeof valor === 'string' && (ESTILOS_DA_GUIA_ATIVA as readonly string[]).includes(valor);
+}
+
 export interface Usuario {
   id: string;
   nome: string;

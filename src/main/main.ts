@@ -5,11 +5,12 @@ import { pathToFileURL } from 'node:url';
 import { ID_DO_APP, NOME_DO_APP } from '../compartilhado/marca.ts';
 import { criarCofreDeTeste, criarCofreDoSistema } from './cofre.ts';
 import { fonteDoTema, gravarPreferencias, lerPreferencias, type Preferencias } from './dados/preferencias.ts';
-import type { Tema } from './dados/modelo.ts';
+import { ehEstiloDaGuiaAtiva, type Tema } from './dados/modelo.ts';
 import { RepositorioDeBases } from './dados/repositorio.ts';
 import { GerenciadorDeGuias } from './guias.ts';
 import { enviar, registrarIpcDaConfiguracao, registrarIpcDasGuias, tratar } from './ipc.ts';
-import { criarJanela, FUNDO_DA_JANELA, posicaoAtual } from './janela.ts';
+import { coresDoOverlay, criarJanela, FUNDO_DA_JANELA, posicaoAtual } from './janela.ts';
+import { controlesNaBarra } from './moldura.ts';
 import { comandoDoApp, registrarNoSistema } from './integracaoLinux.ts';
 import { configurarLog, registrar } from './log.ts';
 import { registrarLogin } from './login.ts';
@@ -312,6 +313,24 @@ async function iniciar(): Promise<() => void> {
       nativeTheme.themeSource = fonteDoTema(prefs.tema);
       await persistirPreferencias();
     });
+    tratar(janela, 'estiloDaGuiaAtiva', () => prefs.estiloDaGuiaAtiva);
+    tratar(janela, 'definirEstiloDaGuiaAtiva', async (estilo) => {
+      if (!ehEstiloDaGuiaAtiva(estilo)) throw new Error('Estilo de guia inválido.');
+      prefs.estiloDaGuiaAtiva = estilo;
+      await persistirPreferencias();
+      transmitir('estiloDaGuiaAtiva', prefs.estiloDaGuiaAtiva);
+    });
+    tratar(janela, 'controlesNaBarra', () => controlesNaBarra());
+    tratar(janela, 'minimizarJanela', () => janela.minimize());
+    tratar(janela, 'alternarMaximizarJanela', () => {
+      if (janela.isMaximized()) janela.unmaximize();
+      else janela.maximize();
+    });
+    tratar(janela, 'fecharJanela', () => janela.close());
+    const avisarMaximizada = () => enviar(janela, 'maximizada', janela.isMaximized());
+    janela.on('maximize', avisarMaximizada);
+    janela.on('unmaximize', avisarMaximizada);
+    janela.webContents.once('did-finish-load', avisarMaximizada);
     if (restaurar && avisoDeCorrompido) {
       janela.webContents.once('did-finish-load', () =>
         enviar(janela, 'avisar', {
@@ -325,7 +344,10 @@ async function iniciar(): Promise<() => void> {
 
   nativeTheme.on('updated', () => {
     const tema = temaResolvido();
-    for (const { janela } of janelas.values()) janela.setBackgroundColor(FUNDO_DA_JANELA[tema]);
+    for (const { janela } of janelas.values()) {
+      janela.setBackgroundColor(FUNDO_DA_JANELA[tema]);
+      if (!controlesNaBarra()) janela.setTitleBarOverlay(coresDoOverlay(tema));
+    }
     transmitir('temaResolvido', tema);
   });
   app.on('before-quit', (evento) => {

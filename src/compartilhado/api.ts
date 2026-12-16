@@ -2,7 +2,7 @@
  * Contrato entre a interface do app e o processo principal (`window.navegador`).
  * Só tipos: importado pelo preload e pela interface.
  */
-import type { BaseParaTela, EntradaDeBase, GuiaParaTela, SituacaoDaAtualizacao, SituacaoDoWc, Tema } from '../main/dados/modelo.ts';
+import type { BaseParaTela, EntradaDeBase, EstiloDaGuiaAtiva, GuiaParaTela, SituacaoDaAtualizacao, SituacaoDoWc, Tema } from '../main/dados/modelo.ts';
 import type { DetalhesDoWc } from '../main/webconnection/gerenciador.ts';
 
 
@@ -54,6 +54,15 @@ export interface ApiDoNavegador {
   /** Tema em uso depois de aplicar a escolha sobre o tema do sistema. */
   temaResolvido(): Promise<'claro' | 'escuro'>;
   aoMudarTemaResolvido(cb: (tema: 'claro' | 'escuro') => void): void;
+  /** No Linux a barra desenha min/max/fechar; no Windows o sistema os sobrepõe. */
+  controlesNaBarra(): Promise<boolean>;
+  minimizarJanela(): Promise<void>;
+  alternarMaximizarJanela(): Promise<void>;
+  fecharJanela(): Promise<void>;
+  aoMudarMaximizada(cb: (maximizada: boolean) => void): void;
+  estiloDaGuiaAtiva(): Promise<EstiloDaGuiaAtiva>;
+  definirEstiloDaGuiaAtiva(estilo: EstiloDaGuiaAtiva): Promise<void>;
+  aoMudarEstiloDaGuiaAtiva(cb: (estilo: EstiloDaGuiaAtiva) => void): void;
   cofreDisponivel(): Promise<boolean>;
   salvarBase(entrada: EntradaDeBase): Promise<ResultadoDoSalvar>;
   excluirBase(id: string): Promise<void>;

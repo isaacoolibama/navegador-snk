@@ -1,13 +1,29 @@
 # Changelog
 
 > **Classificação:** Público · **Situação do conteúdo:** Vigente
-> **Documentação:** 1.0.0 · **Software:** 1.0.0 · **Atualizado:** 2026-12-11
-> **Fonte única de:** o histórico de versões
+> **Documentação:** 1.0.0 · **Software:** 1.2.0 · **Atualizado:** 2026-12-16
+> **Fonte única de:** o histórico público (GitHub Releases). No app, o modal e a aba Versões
+> usam `src/renderer/dados/novidades.ts`.
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões
 seguem [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
+
+## [1.2.0] - 2026-12-16
+
+### Adições
+
+- Guias com o nome da base em cima e a pill do usuário embaixo, para nomes longos caberem melhor na barra.
+- Em Configurações › Aparência, a seção Guia ativa deixa escolher como a guia em uso se destaca: fundo e borda, linha embaixo, faixa à esquerda, fundo na cor ou ponto (padrão).
+- Janela unificada: guias e botões min/max/fechar ficam na mesma faixa, sem a barra de título extra do sistema. No Linux os botões da janela são desenhados na barra (maiores); no Windows seguem o sistema.
+- Quando as guias não cabem na barra, mantêm largura fixa e o excedente vai para uma lista suspensa (a guia ativa permanece na faixa).
+- Ações da barra (Configurações, Web Connection, limpar dados, nova janela e versão) ficam num menu único; na faixa sobram o menu e os botões da janela.
+- Modal de novidades e aba Versões com cartões (ícone, título e texto). Na versão em uso, o selo Em uso aparece em destaque.
+
+### Alterações
+
+- Acabamento das guias (borda e traços da marcação) fica dentro do limite da aba, sem vazar embaixo.
 
 ## [1.1.1] - 2026-12-14
 

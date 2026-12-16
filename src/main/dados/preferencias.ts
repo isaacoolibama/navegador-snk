@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { gravarJsonAtomico, lerJson, ArquivoCorrompidoError } from './gravacao.ts';
-import type { Tema } from './modelo.ts';
+import { ehEstiloDaGuiaAtiva, type EstiloDaGuiaAtiva, type Tema } from './modelo.ts';
 
 export interface PosicaoDaJanela {
   x: number;
@@ -14,6 +14,8 @@ export interface Preferencias {
   versao: 1;
   ultimaVersaoComNotas?: string;
   tema: Tema;
+  /** Destaque visual da guia ativa na barra. */
+  estiloDaGuiaAtiva: EstiloDaGuiaAtiva;
   janela?: PosicaoDaJanela;
   ultimoAcesso?: { baseId: string; usuarioId: string | null };
   /** Pasta do Web Connection indicada na configuração. */
@@ -21,7 +23,11 @@ export interface Preferencias {
 }
 
 const TEMAS: readonly Tema[] = ['sistema', 'claro', 'escuro'];
-const PADRAO: Preferencias = { versao: 1, tema: 'sistema' };
+const PADRAO: Preferencias = { versao: 1, tema: 'sistema', estiloDaGuiaAtiva: 'ponto' };
+
+function estiloDaGuiaOuPadrao(valor: unknown): EstiloDaGuiaAtiva {
+  return ehEstiloDaGuiaAtiva(valor) ? valor : PADRAO.estiloDaGuiaAtiva;
+}
 
 function ehPosicao(v: unknown): v is PosicaoDaJanela {
   const p = v as PosicaoDaJanela;
@@ -39,7 +45,8 @@ export async function lerPreferencias(pasta: string): Promise<Preferencias> {
   }
   if (!bruto) return { ...PADRAO };
   const tema = TEMAS.includes(bruto.tema as Tema) ? (bruto.tema as Tema) : 'sistema';
-  const prefs: Preferencias = { versao: 1, tema };
+  const estiloDaGuiaAtiva = estiloDaGuiaOuPadrao(bruto.estiloDaGuiaAtiva);
+  const prefs: Preferencias = { versao: 1, tema, estiloDaGuiaAtiva };
   if (typeof bruto.ultimaVersaoComNotas === 'string' && bruto.ultimaVersaoComNotas) prefs.ultimaVersaoComNotas = bruto.ultimaVersaoComNotas;
   if (ehPosicao(bruto.janela)) prefs.janela = bruto.janela;
   const acesso = bruto.ultimoAcesso;

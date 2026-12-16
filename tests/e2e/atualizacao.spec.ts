@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { abrirApp, pastaDeDados } from './apoio.ts';
+import { abrirApp, abrirConfiguracaoPeloMenu, pastaDeDados } from './apoio.ts';
 
 // A rotina do Electron novo sobe a versão sozinha: o teste acompanha o package.json.
 const VERSAO: string = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
@@ -8,7 +8,7 @@ const VERSAO: string = JSON.parse(readFileSync(new URL('../../package.json', imp
 test('painel Atualização mostra a versão e diz que em desenvolvimento não atualiza', async () => {
   const { app, janela } = await abrirApp(await pastaDeDados());
   try {
-    await janela.getByRole('button', { name: 'Configuração' }).click();
+    await abrirConfiguracaoPeloMenu(janela);
     const m = janela.getByRole('dialog', { name: 'Configuração' });
     await m.getByRole('button', { name: 'Atualização' }).click();
     await expect(m.getByText(VERSAO, { exact: true })).toBeVisible();
@@ -24,12 +24,12 @@ test('download em andamento aparece na barra e, pronto, pergunta se reinicia', a
   const enviar = (situacao: unknown) =>
     app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0]!.webContents.send('navegador:evento:atualizacao', s), situacao);
   try {
-    const versao = janela.locator('#versao-app');
-    await expect(versao).toHaveText(`Versão ${VERSAO}`);
+    const menu = janela.locator('#botao-menu-barra');
+    await expect(janela.locator('#versao-app .versao__texto')).toHaveText(`Versão ${VERSAO}`);
 
     await enviar({ estado: 'baixando', progresso: 45, versaoNova: '0.2.0' });
-    await expect(versao).toHaveAttribute('data-estado', 'baixando');
-    await expect(versao).toHaveAttribute('title', 'Baixando a versão 0.2.0… 45%');
+    await expect(menu).toHaveAttribute('data-estado', 'baixando');
+    await expect(menu).toHaveAttribute('title', 'Baixando a versão 0.2.0… 45%');
     await expect(janela.getByRole('alertdialog')).toHaveCount(0);
 
     const notas = '- Nova janela com Ctrl+N\n- A aba mantém o nome do usuário.\n<img alt="teste">';
@@ -46,9 +46,10 @@ test('download em andamento aparece na barra e, pronto, pergunta se reinicia', a
     await pergunta.getByRole('button', { name: 'Depois' }).click();
     await expect(pergunta).toBeHidden();
 
-    // Depois de adiar, a versão segue à vista e o clique abre a caixa da versão para reiniciar.
-    await expect(versao).toHaveAttribute('data-estado', 'pronta');
-    await versao.click();
+    // Depois de adiar, o menu marca a versão pronta; pelo menu abre a caixa para reiniciar.
+    await expect(menu).toHaveAttribute('data-estado', 'pronta');
+    await menu.click();
+    await janela.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Buscar atualizações', exact: true }).click();
     const caixa = janela.getByRole('dialog', { name: 'Versão do Navegador SNK' });
     await expect(caixa).toBeVisible();
     await expect(caixa.getByRole('button', { name: 'Reiniciar agora' })).toBeVisible();
@@ -58,10 +59,13 @@ test('download em andamento aparece na barra e, pronto, pergunta se reinicia', a
   }
 });
 
-test('o botão da versão abre a caixa da versão, e Esc fecha', async () => {
+test('o menu abre a caixa da versão, e Esc fecha', async () => {
   const { app, janela } = await abrirApp(await pastaDeDados());
   try {
-    await janela.locator('#versao-app').click();
+    await janela.getByRole('button', { name: 'Menu', exact: true }).click();
+    const menu = janela.getByRole('dialog', { name: 'Menu' });
+    await expect(menu.getByText(`Versão ${VERSAO}`, { exact: true })).toBeVisible();
+    await menu.getByRole('button', { name: 'Buscar atualizações', exact: true }).click();
     const caixa = janela.getByRole('dialog', { name: 'Versão do Navegador SNK' });
     await expect(caixa).toBeVisible();
     await expect(caixa.getByText('Navegador SNK', { exact: true })).toBeVisible();

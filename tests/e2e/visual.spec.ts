@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { abrirApp, pastaDeDados, servidorDeBase } from './apoio.ts';
+import { abrirApp, abrirConfiguracaoPeloMenu, pastaDeDados, servidorDeBase } from './apoio.ts';
 
 const VERMELHO = 'rgb(225, 29, 72)';
-/** #E11D48 a 75% sobre transparente: a borda da guia ativa de base marcada. */
-const COR_DA_BASE_SUAVE = 'color(srgb 0.882353 0.113725 0.282353 / 0.75)';
+/** #E11D48 a 70% sobre transparente: a borda da guia ativa de base marcada. */
+const COR_DA_BASE_SUAVE = 'color(srgb 0.882353 0.113725 0.282353 / 0.7)';
 
 test('cartão: lápis abre a configuração da base e a borda segue a cor quando ligada', async () => {
   const { app, janela } = await abrirApp(await pastaDeDados([
@@ -39,9 +39,10 @@ test('barra: Início fora das guias e guia com o nome e a borda na cor da base',
     await janela.evaluate(() => window.navegador.abrirPerfil('b1', 'u1'));
     const guia = barra.getByRole('tab');
     await expect(guia).toHaveCount(1);
-    await expect(guia.locator('.guia__titulo')).toHaveText('Produção');
-    await expect(guia.locator('.guia__usuario')).toHaveText('MARIA');
+    await expect(guia.locator('.guia__corpo .guia__titulo')).toHaveText('Produção');
+    await expect(guia.locator('.guia__corpo .guia__usuario')).toHaveText('MARIA');
     await expect(guia).toHaveAttribute('title', 'Produção · MARIA');
+    await expect.poll(() => janela.evaluate(() => document.documentElement.dataset.estiloGuia)).toBe('ponto');
     // Borda fina (1 px) na cor da base, suavizada; sem a sombra interna que dobrava a espessura.
     for (const lado of ['top', 'right', 'bottom', 'left']) {
       await expect(guia).toHaveCSS(`border-${lado}-color`, COR_DA_BASE_SUAVE);
@@ -49,11 +50,16 @@ test('barra: Início fora das guias e guia com o nome e a borda na cor da base',
     }
     await expect(guia).not.toHaveCSS('box-shadow', /inset/);
 
-    // Ícones da barra num tamanho que se enxerga: 18 px nos de traço, 20 px no do Web Connection.
+    // Ícones da barra num tamanho que se enxerga: 18 px nos de traço.
     await expect(barra.locator('#botao-inicio svg')).toHaveCSS('width', '18px');
-    await expect(barra.locator('#botao-configuracao svg')).toHaveCSS('width', '18px');
-    await expect(barra.locator('.luz__icone')).toHaveCSS('width', '20px');
-    await expect(guia.locator('.guia__logo')).toHaveCSS('width', '18px');
+    await expect(barra.locator('#botao-menu-barra svg')).toHaveCSS('width', '18px');
+    await expect(guia.locator('.guia__logo')).toHaveCSS('width', '24px');
+    if (process.platform === 'linux') {
+      await expect(barra.locator('#controles-janela')).toBeVisible();
+      await expect(barra.locator('#botao-fechar')).toBeVisible();
+      await expect(barra.locator('#botao-maximizar .controle-janela__max')).toBeVisible();
+      await expect(barra.locator('#botao-maximizar .controle-janela__rest')).toBeHidden();
+    }
   } finally {
     await app.close();
     await base.fechar();
@@ -70,8 +76,11 @@ test('Início apresenta o app com a assinatura da AgitCode no banner e a versão
     await expect(inicio.getByRole('heading', { level: 1 })).toHaveText('Navegador SNK');
     const assinatura = inicio.locator('.apresentacao > .assinatura-do-app');
     await expect(assinatura.getByRole('img', { name: 'AgitCode' })).toBeVisible();
-    // A versão fica na barra, ao lado das ações; o Início não repete.
-    await expect(janela.locator('#versao-app')).toHaveText(/^Versão \d+\.\d+\.\d+$/);
+    // A versão fica no menu da barra; o Início não repete.
+    await janela.getByRole('button', { name: 'Menu', exact: true }).click();
+    const menu = janela.getByRole('dialog', { name: 'Menu' });
+    await expect(menu.getByText(/^Versão \d+\.\d+\.\d+$/)).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Buscar atualizações', exact: true })).toBeVisible();
     await expect(inicio.locator('footer')).toHaveCount(0);
   } finally {
     await app.close();
@@ -81,7 +90,7 @@ test('Início apresenta o app com a assinatura da AgitCode no banner e a versão
 test('Sobre exibe nome, versão e assinatura abaixo do nome', async () => {
   const { app, janela } = await abrirApp(await pastaDeDados());
   try {
-    await janela.getByRole('button', { name: 'Configuração', exact: true }).click();
+    await abrirConfiguracaoPeloMenu(janela);
     const modal = janela.getByRole('dialog', { name: 'Configuração' });
     await modal.getByRole('button', { name: 'Sobre', exact: true }).click();
     await expect(modal.getByText(/^Versão \d+\.\d+\.\d+/)).toBeVisible();
@@ -94,13 +103,14 @@ test('Sobre exibe nome, versão e assinatura abaixo do nome', async () => {
   }
 });
 
-test('Web Connection: ícone oficial, cinza escuro quando não está no ar', async () => {
+test('Web Connection: no menu, ícone oficial e detalhe parado quando não está no ar', async () => {
   const { app, janela } = await abrirApp(await pastaDeDados());
   try {
-    const luz = janela.getByRole('button', { name: 'Web Connection: parado' });
-    const icone = luz.locator('img.luz__icone');
-    await expect(icone).toHaveCount(1);
-    await expect(icone).toHaveCSS('filter', /grayscale\(1\)/);
+    await janela.getByRole('button', { name: 'Menu', exact: true }).click();
+    const item = janela.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Web Connection' });
+    await expect(item).toBeVisible();
+    await expect(item.locator('.icone--webconnection')).toHaveCount(1);
+    await expect(item.getByText('parado', { exact: true })).toBeVisible();
   } finally {
     await app.close();
   }

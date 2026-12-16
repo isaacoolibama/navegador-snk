@@ -25,7 +25,7 @@ for (const nome of ['interface', 'base']) {
   }
 }
 if (existsSync('src/renderer/app.ts')) {
-  await build({ ...comum, entryPoints: ['src/renderer/app.ts'], outfile: 'dist/renderer/app.js', platform: 'browser', format: 'esm', define: { __VERSAO_DO_TYPESCRIPT__: JSON.stringify(versaoDoTypeScript), __HISTORICO_DE_VERSOES__: JSON.stringify(historico) } });
+  await build({ ...comum, entryPoints: ['src/renderer/app.ts'], outfile: 'dist/renderer/app.js', platform: 'browser', format: 'esm', define: { __VERSAO_DO_TYPESCRIPT__: JSON.stringify(versaoDoTypeScript) } });
   await mkdir('dist/renderer', { recursive: true });
   for (const item of ['index.html', 'estilo.css', 'tokens.css', 'fontes', 'imagens']) {
     if (existsSync(`src/renderer/${item}`)) await cp(`src/renderer/${item}`, `dist/renderer/${item}`, { recursive: true });

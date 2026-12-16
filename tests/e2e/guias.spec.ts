@@ -73,7 +73,10 @@ test('nova janela tem suas próprias guias e compartilha o cadastro e a limpeza 
     // O Playwright também emite "window" para a página de uma guia. Abre a janela antes das bases.
     const [segunda] = await Promise.all([
       app.waitForEvent('window'),
-      janela.getByRole('button', { name: 'Nova janela' }).click(),
+      (async () => {
+        await janela.getByRole('button', { name: 'Menu', exact: true }).click();
+        await janela.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Nova janela' }).click();
+      })(),
     ]);
     await expect(segunda.getByRole('button', { name: 'MARIA' })).toBeVisible();
     expect(await guias(segunda)).toEqual({ titulos: [], ativa: null });

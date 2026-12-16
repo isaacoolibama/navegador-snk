@@ -27,21 +27,23 @@ test('lerJson lança ArquivoCorrompidoError com JSON inválido', async () => {
   await assert.rejects(lerJson(join(p, 'b.json')), ArquivoCorrompidoError);
 });
 
-test('preferências ausentes valem tema do sistema', async () => {
-  assert.deepEqual(await lerPreferencias(await pasta()), { versao: 1, tema: 'sistema' });
+test('preferências ausentes valem tema do sistema e marcação ponto', async () => {
+  assert.deepEqual(await lerPreferencias(await pasta()), { versao: 1, tema: 'sistema', estiloDaGuiaAtiva: 'ponto' });
 });
 
 test('preferências gravadas voltam iguais e tema desconhecido vira sistema', async () => {
   const p = await pasta();
-  await gravarPreferencias(p, { versao: 1, tema: 'escuro', janela: { x: 1, y: 2, largura: 1280, altura: 720, maximizada: false } });
-  assert.equal((await lerPreferencias(p)).tema, 'escuro');
+  await gravarPreferencias(p, { versao: 1, tema: 'escuro', estiloDaGuiaAtiva: 'linha', janela: { x: 1, y: 2, largura: 1280, altura: 720, maximizada: false } });
+  const lidas = await lerPreferencias(p);
+  assert.equal(lidas.tema, 'escuro');
+  assert.equal(lidas.estiloDaGuiaAtiva, 'linha');
   await writeFile(join(p, 'preferencias.json'), JSON.stringify({ versao: 1, tema: 'roxo' }));
   assert.equal((await lerPreferencias(p)).tema, 'sistema');
 });
 
 test('pasta do Web Connection gravada volta igual; valor inválido é ignorado', async () => {
   const p = await pasta();
-  await gravarPreferencias(p, { versao: 1, tema: 'sistema', pastaDoWebConnection: '/opt/wc' });
+  await gravarPreferencias(p, { versao: 1, tema: 'sistema', estiloDaGuiaAtiva: 'ponto', pastaDoWebConnection: '/opt/wc' });
   assert.equal((await lerPreferencias(p)).pastaDoWebConnection, '/opt/wc');
   await writeFile(join(p, 'preferencias.json'), JSON.stringify({ versao: 1, tema: 'claro', pastaDoWebConnection: 42 }));
   assert.equal((await lerPreferencias(p)).pastaDoWebConnection, undefined);
@@ -52,4 +54,12 @@ test('tema escolhido vira a fonte de tema do Electron', async () => {
   assert.equal(fonteDoTema('sistema'), 'system');
   assert.equal(fonteDoTema('claro'), 'light');
   assert.equal(fonteDoTema('escuro'), 'dark');
+});
+
+test('estiloDaGuiaAtiva inválido ou ausente volta para ponto', async () => {
+  const p = await pasta();
+  await writeFile(join(p, 'preferencias.json'), JSON.stringify({ versao: 1, tema: 'claro', estiloDaGuiaAtiva: 'neon' }));
+  assert.equal((await lerPreferencias(p)).estiloDaGuiaAtiva, 'ponto');
+  await writeFile(join(p, 'preferencias.json'), JSON.stringify({ versao: 1, tema: 'escuro' }));
+  assert.equal((await lerPreferencias(p)).estiloDaGuiaAtiva, 'ponto');
 });

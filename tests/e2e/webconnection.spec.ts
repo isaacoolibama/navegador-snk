@@ -1,12 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { abrirApp, pastaDeDados } from './apoio.ts';
 
-test('a luz do Web Connection mostra a situação e abre a caixa dele, sem passar pela Configuração', async () => {
+test('o menu abre a caixa do Web Connection sem passar pela Configuração', async () => {
   const { app, janela } = await abrirApp(await pastaDeDados());
   try {
-    const luz = janela.getByRole('button', { name: /^Web Connection: / });
-    await expect(luz).toHaveAccessibleName('Web Connection: parado');
-    await luz.click();
+    await janela.getByRole('button', { name: 'Menu', exact: true }).click();
+    const menu = janela.getByRole('dialog', { name: 'Menu' });
+    await expect(menu.getByRole('button', { name: 'Web Connection', exact: true })).toBeVisible();
+    await menu.getByRole('button', { name: 'Web Connection', exact: true }).click();
     const m = janela.getByRole('dialog', { name: 'Sankhya Web Connection' });
     await expect(janela.getByRole('dialog', { name: 'Configuração' })).toHaveCount(0);
     await expect(m.getByRole('heading', { name: 'Sankhya Web Connection' })).toBeVisible();
@@ -17,13 +18,7 @@ test('a luz do Web Connection mostra a situação e abre a caixa dele, sem passa
     await expect(m.getByRole('button', { name: 'Abrir' })).toBeVisible();
     // Sem Web Connection de outro programa no ar, Reinstalar fica à mão (as mensagens de erro mandam usá-lo).
     await expect(m.getByRole('button', { name: 'Reinstalar' })).toBeVisible();
-    // Esc fecha a caixa; um novo clique na luz abre de novo, e outro clique fecha.
     await janela.keyboard.press('Escape');
-    await expect(m).toBeHidden();
-    await luz.click();
-    await expect(m).toBeVisible();
-    // Com a caixa aberta, o clique no lugar da luz cai na camada da caixa e a fecha.
-    await luz.click({ force: true });
     await expect(m).toBeHidden();
   } finally {
     await app.close();

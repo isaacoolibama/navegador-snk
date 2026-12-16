@@ -101,7 +101,7 @@ recusando, a versão nova entra no próximo início.
   [central de downloads da Sankhya](https://downloads.sankhya.com.br/).
 - **Sempre atualizado.** O app se atualiza sozinho pelo GitHub Releases e cada versão traz o
   Chromium mais recente.
-- **Tema automático, claro ou escuro**, e moldura de janela no padrão de cada sistema.
+- **Tema automático, claro ou escuro**, e janela unificada (guias e botões do sistema na mesma faixa).
 
 <img src="docs/imagens/configuracao-dark.png" alt="Configuração de uma base: nome, endereço, logo, destaque e usuários">
 

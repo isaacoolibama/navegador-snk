@@ -1,4 +1,4 @@
-import type { Tema } from '../../main/dados/modelo.ts';
+import { ESTILOS_DA_GUIA_ATIVA, type EstiloDaGuiaAtiva, type Tema } from '../../main/dados/modelo.ts';
 import { NOME_DO_APP } from '../../compartilhado/marca.ts';
 import { TEXTOS } from '../textos.ts';
 import { assinaturaAgitCode, el } from '../utilidades.ts';
@@ -34,8 +34,43 @@ function previa(tema: Tema): HTMLElement {
   return p;
 }
 
+function previaDaGuia(estilo: EstiloDaGuiaAtiva): HTMLElement {
+  const p = el('span', `guia-estilo__previa guia-estilo__previa--${estilo}`);
+  p.setAttribute('aria-hidden', 'true');
+  const corpo = el('span', 'guia-estilo__corpo');
+  corpo.append(el('span', 'guia-estilo__titulo'), el('span', 'guia-estilo__pill'));
+  const guia = el('span', 'guia-estilo__aba');
+  guia.append(el('span', 'guia-estilo__logo'), el('span', 'guia-estilo__ponto'), corpo);
+  p.append(guia);
+  return p;
+}
+
+/** Cartão com rádio cobrindo toda a área (tema ou estilo da guia). */
+function cartaoComRadio(
+  classeCartao: string,
+  classeRadio: string,
+  nome: string,
+  valor: string,
+  marcado: boolean,
+  aoEscolher: () => void,
+  conteudo: Node[],
+): HTMLLabelElement {
+  const cartao = el('label', classeCartao);
+  const radio = el('input', classeRadio);
+  radio.type = 'radio';
+  radio.name = nome;
+  radio.value = valor;
+  radio.checked = marcado;
+  radio.addEventListener('change', aoEscolher);
+  cartao.append(radio, ...conteudo);
+  return cartao;
+}
+
 export async function painelAparencia(): Promise<HTMLElement> {
-  const atual = await window.navegador.temaAtual();
+  const [atual, estiloAtual] = await Promise.all([
+    window.navegador.temaAtual(),
+    window.navegador.estiloDaGuiaAtiva(),
+  ]);
   const painel = el('div', 'painel');
   const opcoes: [Tema, string][] = [
     ['sistema', T.temaSistema],
@@ -46,19 +81,48 @@ export async function painelAparencia(): Promise<HTMLElement> {
   grade.setAttribute('role', 'radiogroup');
   grade.setAttribute('aria-label', T.temaTitulo);
   for (const [tema, rotulo] of opcoes) {
-    const cartao = el('label', 'tema');
-    const radio = el('input', 'tema__escolha');
-    radio.type = 'radio';
-    radio.name = 'tema';
-    radio.value = tema;
-    radio.checked = tema === atual;
-    radio.addEventListener('change', () => void window.navegador.definirTema(tema));
     const legenda = el('span', 'tema__legenda');
     legenda.append(desenho(tema), el('span', 'tema__rotulo', rotulo));
-    cartao.append(radio, previa(tema), legenda);
-    grade.append(cartao);
+    grade.append(
+      cartaoComRadio('tema', 'tema__escolha', 'tema', tema, tema === atual, () => void window.navegador.definirTema(tema), [
+        previa(tema),
+        legenda,
+      ]),
+    );
   }
-  painel.append(el('h3', 'grupo', T.temaTitulo), grade, el('p', 'painel__explicacao painel__explicacao--abaixo', T.temaSistemaDica));
+
+  const rotulosGuia: Record<EstiloDaGuiaAtiva, string> = {
+    fundo: T.guiaAtivaFundo,
+    linha: T.guiaAtivaLinha,
+    faixa: T.guiaAtivaFaixa,
+    tingido: T.guiaAtivaTingido,
+    ponto: T.guiaAtivaPonto,
+  };
+  const gradeGuias = el('div', 'guia-estilos');
+  gradeGuias.setAttribute('role', 'radiogroup');
+  gradeGuias.setAttribute('aria-label', T.guiaAtivaTitulo);
+  for (const estilo of ESTILOS_DA_GUIA_ATIVA) {
+    gradeGuias.append(
+      cartaoComRadio(
+        'guia-estilo',
+        'guia-estilo__escolha',
+        'estilo-guia',
+        estilo,
+        estilo === estiloAtual,
+        () => void window.navegador.definirEstiloDaGuiaAtiva(estilo),
+        [previaDaGuia(estilo), el('span', 'guia-estilo__rotulo', rotulosGuia[estilo])],
+      ),
+    );
+  }
+
+  painel.append(
+    el('h3', 'grupo', T.temaTitulo),
+    grade,
+    el('p', 'painel__explicacao painel__explicacao--abaixo', T.temaSistemaDica),
+    el('h3', 'grupo grupo--seguinte', T.guiaAtivaTitulo),
+    gradeGuias,
+    el('p', 'painel__explicacao painel__explicacao--abaixo', T.guiaAtivaDica),
+  );
   return painel;
 }
 

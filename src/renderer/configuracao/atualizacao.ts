@@ -2,6 +2,7 @@ import type { SituacaoDaAtualizacao } from '../../main/dados/modelo.ts';
 import { TEXTOS } from '../textos.ts';
 import { confirmarSobreAGuia } from '../confirmacao.ts';
 import { NOME_DO_APP } from '../../compartilhado/marca.ts';
+import { notasDaVersao } from '../notasDeVersao.ts';
 import { botao, el } from '../utilidades.ts';
 import { registrarPainel } from './modal.ts';
 import { mostrarAviso } from '../faixa.ts';
@@ -26,12 +27,6 @@ function linha(rotulo: string, valor: string): HTMLElement {
   return l;
 }
 
-function notasDaVersao(notas: string): HTMLElement {
-  const texto = el('p', 'notas-de-versao', notas.replace(/^[-*] /gm, '• '));
-  texto.tabIndex = 0;
-  return texto;
-}
-
 async function painel(): Promise<HTMLElement> {
   const [{ situacao, ativa }, versao] = await Promise.all([window.navegador.atualizacao(), window.navegador.versaoDoApp()]);
   const p = el('div', 'painel');
@@ -49,7 +44,7 @@ async function painel(): Promise<HTMLElement> {
   }
   p.append(lista);
   if (situacao.estado === 'pronta' && situacao.notas) {
-    p.append(el('h3', 'notas-de-versao__titulo', T.oQueMudou), notasDaVersao(situacao.notas));
+    p.append(el('h3', 'notas-de-versao__titulo', T.oQueMudou), notasDaVersao(situacao.versaoNova, situacao.notas));
   }
   p.append(acoes);
   return p;
@@ -58,7 +53,7 @@ async function painel(): Promise<HTMLElement> {
 /** Pergunta uma vez se reinicia agora, com a guia da base ao fundo. */
 async function perguntarReinicio(s: Extract<SituacaoDaAtualizacao, { estado: 'pronta' }>): Promise<void> {
   const detalhes = s.notas ? el('div') : undefined;
-  if (detalhes && s.notas) detalhes.append(el('h3', 'notas-de-versao__titulo', T.oQueMudou), notasDaVersao(s.notas));
+  if (detalhes && s.notas) detalhes.append(el('h3', 'notas-de-versao__titulo', T.oQueMudou), notasDaVersao(s.versaoNova, s.notas));
   const agora = await confirmarSobreAGuia({
     titulo: T.perguntaTitulo, texto: T.perguntaTexto(s.versaoNova), detalhes,
     botao: T.reiniciar, cancelar: T.depois, focarCancelar: true,
@@ -76,7 +71,7 @@ let atualizarCaixa: ((s: SituacaoDaAtualizacao) => void) | null = null;
 
 let ultimaSituacao: SituacaoDaAtualizacao | null = null;
 
-async function abrirCaixaDaVersao(botaoDaBarra: HTMLElement, versaoAtual: string): Promise<void> {
+export async function abrirCaixaDaVersao(botaoDaBarra: HTMLElement, versaoAtual: string): Promise<void> {
   if (fecharCaixa) return fecharCaixa();
   const consulta = await window.navegador.atualizacao();
   const { ativa } = consulta;
@@ -110,7 +105,7 @@ async function abrirCaixaDaVersao(botaoDaBarra: HTMLElement, versaoAtual: string
     }
     if (s.estado === 'pronta') {
       situacaoEl.append(el('p', 'caixa-versao__texto', T.prontaCaixa(s.versaoNova)));
-      if (s.notas) situacaoEl.append(el('h3', 'notas-de-versao__titulo', T.oQueMudou), notasDaVersao(s.notas));
+      if (s.notas) situacaoEl.append(el('h3', 'notas-de-versao__titulo', T.oQueMudou), notasDaVersao(s.versaoNova, s.notas));
       situacaoEl.append(botao(T.reiniciar, 'botao botao--principal', () => void window.navegador.reiniciarParaAtualizar()));
       return;
     }
@@ -146,23 +141,30 @@ async function abrirCaixaDaVersao(botaoDaBarra: HTMLElement, versaoAtual: string
 }
 
 /**
- * Versão sempre à vista na barra. Durante o download, um anel mostra o progresso; com a versão
- * nova baixada, um ponto avisa e o clique pergunta se reinicia. Tudo sem interromper o uso.
+ * Estado da versão no botão do menu da barra. Download: anel de progresso; pronta: ponto.
+ * O texto completo e a caixa ficam no menu.
  */
 function indicadorNaBarra(versaoAtual: string): (s: SituacaoDaAtualizacao) => void {
-  const b = document.getElementById('versao-app') as HTMLButtonElement;
-  const anel = el('span', 'versao__anel');
+  const b = document.getElementById('botao-menu-barra') as HTMLButtonElement;
+  const anel = el('span', 'menu-barra__anel');
   anel.setAttribute('aria-hidden', 'true');
-  b.append(anel, el('span', 'versao__texto', T.naBarra(versaoAtual)));
-  b.hidden = false;
-  b.addEventListener('click', () => void abrirCaixaDaVersao(b, versaoAtual));
+  b.append(anel);
+  // Espelho oculto: testes e o rodapé do menu leem o mesmo estado.
+  const espelho = document.getElementById('versao-app') as HTMLButtonElement;
+  espelho.replaceChildren(el('span', 'versao__texto', T.naBarra(versaoAtual)));
   return (s) => {
     ultimaSituacao = s;
     b.dataset.estado = s.estado;
+    espelho.dataset.estado = s.estado;
     const dica =
-      s.estado === 'baixando' ? T.dicaBaixando(s.versaoNova, s.progresso) : s.estado === 'pronta' ? T.dicaPronta(s.versaoNova) : T.dicaAtual(versaoAtual);
-    b.title = dica;
-    b.setAttribute('aria-label', dica);
+      s.estado === 'baixando' ? T.dicaBaixando(s.versaoNova, s.progresso) : s.estado === 'pronta' ? T.dicaPronta(s.versaoNova) : TEXTOS.barra.menu;
+    if (s.estado === 'baixando' || s.estado === 'pronta') {
+      b.title = dica;
+      b.setAttribute('aria-label', dica);
+    } else {
+      b.title = TEXTOS.barra.menu;
+      b.setAttribute('aria-label', TEXTOS.barra.menu);
+    }
     anel.style.setProperty('--progresso', `${s.estado === 'baixando' ? s.progresso : 0}%`);
   };
 }
@@ -177,7 +179,7 @@ export function ligarAtualizacao(): void {
     if (!novidades) return;
     await confirmarSobreAGuia({
       titulo: T.novidadesInstaladas(novidades.versao),
-      detalhes: notasDaVersao(novidades.notas),
+      detalhes: notasDaVersao(novidades.versao, novidades.notas),
       botao: T.fecharNovidades,
       cancelar: false,
     });
@@ -187,7 +189,7 @@ export function ligarAtualizacao(): void {
     const aplicar = indicadorNaBarra(versao);
     aplicar(situacao);
     window.navegador.aoMudarAtualizacao((s) => {
-      const acabouDeBaixar = s.estado === 'pronta' && document.getElementById('versao-app')?.dataset.estado !== 'pronta';
+      const acabouDeBaixar = s.estado === 'pronta' && document.getElementById('botao-menu-barra')?.dataset.estado !== 'pronta';
       aplicar(s);
       atualizarCaixa?.(s);
       if (acabouDeBaixar && !fecharCaixa) {

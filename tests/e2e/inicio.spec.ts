@@ -98,11 +98,16 @@ test('trocar o tema muda as cores e fica salvo', async () => {
   }
 });
 
-test('a barra não desenha botões de janela: quem desenha é o sistema', async () => {
+test('no Linux a barra desenha os botões da janela; nas outras plataformas fica o sistema', async () => {
   const { app, janela } = await abrirApp(await pastaDeDados());
   try {
-    await expect(janela.getByRole('button', { name: /^(Fechar|Minimizar|Maximizar)$/ })).toHaveCount(0);
-    await expect(janela.getByRole('button', { name: 'Configuração', exact: true }).locator('svg.engrenagem')).toHaveCount(1);
+    await expect(janela.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+    if (process.platform === 'linux') {
+      await expect(janela.locator('#controles-janela')).toBeVisible();
+      await expect(janela.getByRole('button', { name: 'Fechar', exact: true })).toBeVisible();
+    } else {
+      await expect(janela.getByRole('button', { name: /^(Fechar|Minimizar|Maximizar)$/ })).toHaveCount(0);
+    }
   } finally {
     await app.close();
   }

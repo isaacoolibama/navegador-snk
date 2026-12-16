@@ -1,7 +1,7 @@
 import { test, expect, type ElectronApplication } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { abrirApp, guias, pastaDeDados, servidorDeLogin } from './apoio.ts';
+import { acaoDoMenu, abrirApp, guias, pastaDeDados, servidorDeLogin } from './apoio.ts';
 
 /** Executa no mundo da página da guia (onde estão as variáveis da fixture). */
 async function naGuia<T>(app: ElectronApplication, prefixo: string, codigo: string): Promise<T> {
@@ -51,7 +51,6 @@ test('limpar a base após sair preserva a escolha de usuário para a próxima en
   try {
     await janela.evaluate(() => window.navegador.abrirPerfil('b1', 'u1'));
     await expect.poll(() => urlDaGuia(app, s.url)).toContain('/mge/system.jsp');
-    const recarregar = janela.getByRole('button', { name: 'Limpar dados e recarregar base' });
     await naGuia(app, s.url, `document.cookie = 'estado=anterior; Path=/'`);
     await naGuia(app, s.url, `document.querySelector('#sair').click()`);
     // A fixture demora 300 ms para renderizar o campo de usuário. Aguarda também a janela de preenchimento.
@@ -61,8 +60,7 @@ test('limpar a base após sair preserva a escolha de usuário para a próxima en
     })()`);
     await expect.poll(usuarioEmBranco).toBe('');
     expect(await naGuia(app, s.url, 'document.cookie')).toBe('');
-    await recarregar.click();
-    await expect(recarregar).toBeEnabled();
+    await acaoDoMenu(janela, 'Limpar dados e recarregar');
     await expect.poll(usuarioEmBranco).toBe('');
     const cookiesDoPerfilAnterior = await app.evaluate(({ session }) => session.fromPartition('persist:perfil-b1-u1').cookies.get({ name: 'estado' }));
     expect(cookiesDoPerfilAnterior).toEqual([]);
@@ -80,8 +78,7 @@ test('limpar a base após sair preserva a escolha de usuário para a próxima en
       const { bases } = JSON.parse(await readFile(join(pasta, 'bases.json'), 'utf8'));
       return bases[0].usuarios.map((u: { nome: string }) => u.nome);
     }).toEqual(['SUP', 'OUTRO']);
-    await recarregar.click();
-    await expect(recarregar).toBeEnabled();
+    await acaoDoMenu(janela, 'Limpar dados e recarregar');
     await expect.poll(() => urlDaGuia(app, s.url)).toContain('/mge/system.jsp');
     await expect.poll(async () => (await guias(janela)).ativa).toBe('Teste · OUTRO');
   } finally {
@@ -96,8 +93,9 @@ test('recarregar limpa o armazenamento da guia ativa e reabre a base autenticada
     { id: 'b1', nome: 'Teste', url: s.url, cor: '#F59E0B', usuarios: [{ id: 'u1', nome: 'SUP', senha: 'certa' }, { id: 'u2', nome: 'OUTRO', senha: 'certa' }] },
   ]));
   try {
-    const recarregar = janela.getByRole('button', { name: 'Limpar dados e recarregar base' });
-    await expect(recarregar).toBeHidden();
+    await janela.getByRole('button', { name: 'Menu', exact: true }).click();
+    await expect(janela.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Limpar dados e recarregar' })).toBeDisabled();
+    await janela.keyboard.press('Escape');
     await janela.evaluate(() => window.navegador.abrirPerfil('b1', 'u1'));
     await expect.poll(() => urlDaGuia(app, s.url)).toContain('/mge/system.jsp');
     await naGuia(app, s.url, `Promise.all([
@@ -109,8 +107,7 @@ test('recarregar limpa o armazenamento da guia ativa e reabre a base autenticada
     await app.evaluate(async ({ session }, url) => {
       await session.fromPartition('persist:perfil-b1-u2').cookies.set({ url, name: 'teste', value: 'outro-perfil' });
     }, s.url);
-    await recarregar.click();
-    await expect(recarregar).toBeEnabled();
+    await acaoDoMenu(janela, 'Limpar dados e recarregar');
     await expect.poll(() => urlDaGuia(app, s.url)).toContain('/mge/system.jsp');
     expect(await naGuia(app, s.url, `caches.keys().then((nomes) => [nomes, localStorage.getItem('teste'), sessionStorage.getItem('teste'), document.cookie])`)).toEqual([[], null, null, '']);
     const cookiesDoOutroPerfil = await app.evaluate(({ session }) => session.fromPartition('persist:perfil-b1-u2').cookies.get({ name: 'teste' }));
