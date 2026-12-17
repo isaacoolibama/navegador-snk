@@ -32,6 +32,22 @@ export type VersaoComNovidades = {
 
 export const NOVIDADES: readonly VersaoComNovidades[] = [
   {
+    versao: '1.3.1',
+    data: '2026-12-17',
+    secoes: [
+      {
+        titulo: 'Alterações',
+        itens: [
+          {
+            icone: 'atualizacao',
+            titulo: 'Motor do navegador',
+            texto: 'Atualizado para a versão 45.8.1, com Chromium 156.0.8078.157.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     versao: '1.3.0',
     data: '2026-12-17',
     secoes: [
