@@ -50,7 +50,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           tag=$(node -p "'v' + require('./package.json').version")
-          git add package.json package-lock.json CHANGELOG.md
+          git add package.json package-lock.json CHANGELOG.md src/renderer/dados/novidades.ts
           git commit -m "chore: versão $tag com Electron atualizado"
           git tag -a "$tag" -m "Versão $tag"
           git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"

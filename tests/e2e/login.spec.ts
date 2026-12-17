@@ -108,8 +108,16 @@ test('recarregar limpa o armazenamento da guia ativa e reabre a base autenticada
       await session.fromPartition('persist:perfil-b1-u2').cookies.set({ url, name: 'teste', value: 'outro-perfil' });
     }, s.url);
     await acaoDoMenu(janela, 'Limpar dados e recarregar');
-    await expect.poll(() => urlDaGuia(app, s.url)).toContain('/mge/system.jsp');
-    expect(await naGuia(app, s.url, `caches.keys().then((nomes) => [nomes, localStorage.getItem('teste'), sessionStorage.getItem('teste'), document.cookie])`)).toEqual([[], null, null, '']);
+    // Limpeza troca o WebContents (passa por about:blank): URL antiga ainda pode parecer system.jsp.
+    const armazenamentoLimpo = async () => {
+      if (!(await urlDaGuia(app, s.url)).includes('/mge/system.jsp')) return null;
+      try {
+        return await naGuia(app, s.url, `caches.keys().then((nomes) => [nomes, localStorage.getItem('teste'), sessionStorage.getItem('teste'), document.cookie])`);
+      } catch {
+        return null;
+      }
+    };
+    await expect.poll(armazenamentoLimpo).toEqual([[], null, null, '']);
     const cookiesDoOutroPerfil = await app.evaluate(({ session }) => session.fromPartition('persist:perfil-b1-u2').cookies.get({ name: 'teste' }));
     expect(cookiesDoOutroPerfil[0]?.value).toBe('outro-perfil');
   } finally {
