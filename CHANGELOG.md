@@ -1,7 +1,7 @@
 # Changelog
 
 > **Classificação:** Público · **Situação do conteúdo:** Vigente
-> **Documentação:** 1.0.0 · **Software:** 1.2.0 · **Atualizado:** 2026-12-16
+> **Documentação:** 1.0.0 · **Software:** 1.3.0 · **Atualizado:** 2026-12-17
 > **Fonte única de:** o histórico público (GitHub Releases). No app, o modal e a aba Versões
 > usam `src/renderer/dados/novidades.ts`.
 
@@ -9,6 +9,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 seguem [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
+
+## [1.3.0] - 2026-12-17
+
+### Adições
+
+- Quando a base não abre, a guia mostra uma tela clara (sem internet, base fora ou endereço
+  indisponível) com botão para tentar de novo, em vez de ficar em branco.
 
 ## [1.2.0] - 2026-12-16
 

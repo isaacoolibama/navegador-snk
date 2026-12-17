@@ -32,6 +32,22 @@ export type VersaoComNovidades = {
 
 export const NOVIDADES: readonly VersaoComNovidades[] = [
   {
+    versao: '1.3.0',
+    data: '2026-12-17',
+    secoes: [
+      {
+        titulo: 'Adições',
+        itens: [
+          {
+            icone: 'guia',
+            titulo: 'Base fora do ar',
+            texto: 'Se a base não abrir, a guia explica se falta internet, se a base não respondeu ou se o endereço falhou, com botão para tentar de novo.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     versao: '1.2.0',
     data: '2026-12-16',
     secoes: [

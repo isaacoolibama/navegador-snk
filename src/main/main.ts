@@ -253,6 +253,7 @@ async function iniciar(): Promise<() => void> {
     janela.setMenuBarVisibility(false);
     const guias = new GerenciadorDeGuias(janela, repo, {
       preloadDaBase: join(raiz, 'dist/preload/base.cjs'), logoUrl,
+      tema: temaResolvido,
       gerenciadores: () => [...janelas.values()].map((j) => j.guias),
     });
     const contexto = { janela, repo, guias, logoUrl, avisarBases };

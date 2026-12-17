@@ -4,6 +4,13 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { RepositorioDeBases } from './dados/repositorio.ts';
 import type { GuiaParaTela } from './dados/modelo.ts';
+import {
+  ehPaginaDeErroDeCarga,
+  paginaDeErroDeCarga,
+  tipoDeFalhaDeRede,
+  tipoDeFalhaHttp,
+  type TipoDeFalhaDeCarga,
+} from './erroDeCarga.ts';
 import { registrar } from './log.ts';
 import { ALTURA_DA_MOLDURA } from './moldura.ts';
 import { particaoDoPerfil, prepararSessaoDoPerfil, prepararSessaoTemporaria } from './sessao.ts';
@@ -26,6 +33,7 @@ export interface OpcoesDasGuias {
   gerenciadores: () => Iterable<GerenciadorDeGuias>;
   preloadDaBase: string;
   logoUrl: (baseId: string) => string | null;
+  tema: () => 'claro' | 'escuro';
 }
 
 type Ouvinte = (guias: GuiaParaTela[], ativaId: string | null) => void;
@@ -182,10 +190,9 @@ export class GerenciadorDeGuias {
       return { action: 'deny' };
     });
     wc.on('will-navigate', (evento, url) => {
-      if (!daBase(url)) {
-        evento.preventDefault();
-        abrirFora(url);
-      }
+      if (ehPaginaDeErroDeCarga(url) || daBase(url)) return;
+      evento.preventDefault();
+      abrirFora(url);
     });
     const mudouCarregamento = (carregando: boolean) => {
       if (guia.view.webContents !== wc) return;
@@ -198,12 +205,39 @@ export class GerenciadorDeGuias {
       if (guia.view.webContents !== wc) return;
       for (const cb of this.aoNavegarCbs) cb(guia.id, wc);
     };
-    wc.on('did-navigate', avisarNavegacao);
+    wc.on('did-navigate', (_evento, url, codigoHttp) => {
+      avisarNavegacao();
+      if (guia.view.webContents !== wc) return;
+      if (ehPaginaDeErroDeCarga(url) || !daBase(url)) return;
+      if (tipoDeFalhaHttp(codigoHttp) === 'ignorada') return;
+      this.mostrarErroDeCarga(guia, 'http', codigoHttp);
+    });
     wc.on('did-navigate-in-page', (_evento, _url, principal) => {
       if (principal) avisarNavegacao();
     });
     wc.on('did-fail-load', (_e, codigo, descricao, url, principal) => {
-      if (principal) registrar('aviso', 'Base não carregou', { url, codigo, descricao });
+      if (!principal) return;
+      registrar('aviso', 'Base não carregou', { url, codigo, descricao });
+      if (guia.view.webContents !== wc || ehPaginaDeErroDeCarga(url)) return;
+      const tipo = tipoDeFalhaDeRede(codigo);
+      if (tipo === 'ignorada') return;
+      this.mostrarErroDeCarga(guia, tipo);
+    });
+  }
+
+  private mostrarErroDeCarga(guia: Guia, tipo: TipoDeFalhaDeCarga, statusHttp?: number): void {
+    if (guia.view.webContents.isDestroyed()) return;
+    const base = this.repo.obter(guia.baseId);
+    if (!base) return;
+    const pagina = paginaDeErroDeCarga({
+      tema: this.opcoes.tema(),
+      tipo,
+      nomeDaBase: base.nome,
+      urlDaBase: base.url,
+      statusHttp,
+    });
+    void guia.view.webContents.loadURL(pagina).catch((erro: unknown) => {
+      registrar('erro', 'Falha ao mostrar a página de erro da base', { base: base.url, erro });
     });
   }
 

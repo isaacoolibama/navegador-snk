@@ -12,7 +12,7 @@
 </p>
 
 > **Classificação:** Público · **Situação do conteúdo:** Vigente
-> **Documentação:** 1.0.0 · **Software:** 1.2.0 · **Atualizado:** 2026-12-16
+> **Documentação:** 1.0.0 · **Software:** 1.3.0 · **Atualizado:** 2026-12-17
 > **Fonte única de:** o que é o Navegador SNK, como instalar e como desenvolver
 
 O Navegador SNK é um aplicativo para Windows e Linux que reúne as bases Sankhya que você
@@ -97,6 +97,8 @@ entra no próximo início.
   (DPAPI no Windows, KWallet ou Chaveiro do GNOME no Linux) e só são entregues à página da
   própria base. Senha recusada não é repetida, para não bloquear o usuário no Sankhya.
 - **Sessões isoladas.** Cada perfil (base + usuário) tem cookies e armazenamento próprios.
+- **Base fora do ar.** Se a base não abrir, a guia explica se falta internet, se a base não
+  respondeu ou se o endereço falhou, com botão para tentar de novo.
 - **Pronto para notebooks compartilhados.** "Limpar credenciais" apaga senhas e sessões de
   uma base. Se o Sankhya informar que o usuário expirou, o app apaga o usuário salvo e a
   sessão sozinho, e o próximo colaborador entra com o próprio usuário.

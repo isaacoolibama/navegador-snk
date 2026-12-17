@@ -1,7 +1,7 @@
 # Navegador SNK — documentação técnica
 
 > **Classificação:** Público · **Situação do conteúdo:** Vigente
-> **Documentação:** 1.0.0 · **Software:** 1.2.0 · **Atualizado:** 2026-12-16
+> **Documentação:** 1.0.0 · **Software:** 1.3.0 · **Atualizado:** 2026-12-17
 > **Fonte única de:** arquitetura, segurança, testes, publicação, interface e limitações
 
 ## 1. Decisão de plataforma
@@ -24,7 +24,7 @@ Custo aceito: pacotes de cerca de 100 MB e uma versão do app a cada Electron no
 | Processo principal | `src/main/main.ts` | Janela, cadastro, guias, login, preferências, Web Connection, atualização |
 | Interface do app | `src/renderer/` | Barra, Início, Configuração e faixa de aviso; fala só por `window.navegador` |
 | Preload da interface | `src/preload/interface.ts` | Expõe `window.navegador` (contrato em `src/compartilhado/api.ts`) |
-| Guia de base | `WebContentsView` por perfil ou acesso sem login | Sessão `persist:perfil-<base>-<usuário>` para perfis; partição em memória para acesso sem login. Ambas com `sandbox` e `contextIsolation` |
+| Guia de base | `WebContentsView` por perfil ou acesso sem login | Sessão `persist:perfil-<base>-<usuário>` para perfis; partição em memória para acesso sem login. Ambas com `sandbox` e `contextIsolation`. Falha de carga (sem internet, base sem resposta ou HTTP 404/5xx) mostra tela de erro na própria guia |
 | Preload da guia | `src/preload/base.ts` | Preenche o login; não expõe nada à página |
 
 **Dados** em `app.getPath('userData')`: `bases.json` (senhas cifradas pelo `safeStorage`),
