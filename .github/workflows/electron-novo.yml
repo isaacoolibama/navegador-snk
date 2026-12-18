@@ -30,11 +30,15 @@ jobs:
           if [ "$(printf '%s\n%s\n' "$atual" "$ultima" | sort -V | tail -1)" != "$atual" ]; then
             echo "nova=$ultima" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.versoes.outputs.nova
+      - id: instalar
+        if: steps.versoes.outputs.nova
+        run: npm install --save-exact --save-dev "electron@${{ steps.versoes.outputs.nova }}"
+      - id: assinaturas
+        if: steps.versoes.outputs.nova
+        run: node scripts/auditar-assinaturas.mjs
+      - id: validar
+        if: steps.versoes.outputs.nova
         run: |
-          npm install --save-exact --save-dev "electron@${{ steps.versoes.outputs.nova }}"
-          # Para se algum pacote instalado não tiver a assinatura do registro do npm.
-          npm audit signatures
           npm version patch --no-git-tag-version
           chromium=$(ELECTRON_RUN_AS_NODE=1 ./node_modules/.bin/electron -p 'process.versions.chrome')
           node --input-type=module -e 'import { registrarVersaoDoElectron } from "./scripts/historico-de-versoes.mjs"; registrarVersaoDoElectron(process.argv[1]);' "$chromium"
@@ -55,8 +59,34 @@ jobs:
           git tag -a "$tag" -m "Versão $tag"
           git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - if: steps.publicar.outputs.tag
+        run: |
+          gh issue list --state open --limit 50 --json number,title --jq '.[] | "\(.number)\t\(.title)"' |
+            while IFS=$'\t' read -r numero titulo; do
+              case "$titulo" in
+                "Electron "*"quebrou os testes"|"Electron "*"sem assinatura conferida no npm"|"Electron "*"não atualizou")
+                  gh issue close "$numero" --comment "Publicado ${{ steps.publicar.outputs.tag }} na rodada ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+                  ;;
+              esac
+            done
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - if: failure() && steps.versoes.outputs.nova
-        run: gh issue create --title "Electron ${{ steps.versoes.outputs.nova }} quebrou os testes" --body "Rodada ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          if [ "${{ steps.validar.conclusion }}" = "failure" ]; then
+            titulo="Electron ${{ steps.versoes.outputs.nova }} quebrou os testes"
+          elif [ "${{ steps.assinaturas.conclusion }}" = "failure" ]; then
+            titulo="Electron ${{ steps.versoes.outputs.nova }} sem assinatura conferida no npm"
+          else
+            titulo="Electron ${{ steps.versoes.outputs.nova }} não atualizou"
+          fi
+          rodada="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          existente=$(gh issue list --state open --limit 50 --json number,title --jq '.[] | "\(.number)\t\(.title)"' | awk -F '\t' -v titulo="$titulo" '$2 == titulo { print $1; exit }')
+          if [ -n "$existente" ]; then
+            gh issue comment "$existente" --body "Nova rodada $rodada"
+          else
+            gh issue create --title "$titulo" --body "Rodada $rodada"
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
