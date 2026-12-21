@@ -39,6 +39,10 @@ Connection e o atualizador são compartilhados pelo processo principal.
 mostra o nome da base e, quando há usuário, a pill com o nome embaixo. A marcação da
 guia ativa (fundo, linha, faixa, fundo na cor ou ponto) fica em Configuração › Aparência.
 As guias têm largura fixa; as que não cabem na barra abrem numa lista suspensa.
+Janela pedida pela guia (`window.open`) da mesma origem, `about:blank` ou do login da
+Central de Ajuda abre no app, na sessão da guia. Qualquer outra origem http/https
+continua no navegador do sistema. Sem a janela filha, o Om mostra que o navegador
+bloqueou o login da ajuda.
 As ações da faixa (configuração, Web Connection, limpar dados, nova janela, versão) abrem pelo menu da barra.
 No login manual, a guia recebe o nome após a entrada em `/mge/system.jsp`, mesmo sem
 cofre ou sem consentimento para salvar a senha. O nome dessa entrada fica na memória da guia. "Entrar com outro usuário" (rodapé do
@@ -171,6 +175,7 @@ notificação sairia sem o nome e o ícone do app.
 | Página de terceiros receber a senha | Só o quadro principal, na mesma origem e dentro do caminho da base | `podePreencherLogin` em `src/main/regrasDaSessao.ts` |
 | Bloqueio do usuário por senha recusada repetida | A cifra recusada não é enviada de novo | `src/main/login.ts` |
 | Navegação para fora da base | Outra origem abre no navegador do sistema; a janela do app recusa navegação e janelas novas | `src/main/guias.ts`, `src/main/janela.ts` |
+| Login da Central de Ajuda | A janela do Sankhya Pass, do Sankhya ID e do SSO (`about:blank`, `*.sankhya.com.br`, `*.zendesk.com`, `*.snk.services`) abre no app, na sessão da guia, para o Om não tratar o `window.open` como pop-up bloqueado | `podeAbrirJanelaFilha` em `src/main/regrasDaSessao.ts`, `src/main/guias.ts` |
 | Permissões (câmera, microfone, notificação) | Negadas; só bases cadastradas acessam a rede local (Web Connection), a área de transferência e a tela cheia | `src/main/sessao.ts` |
 | Interface carregar código de fora | Content-Security-Policy só com arquivos do app | `src/renderer/index.html` |
 | Interface pedir para abrir endereço arbitrário | O principal só abre os dois endereços oficiais fixos | `abrirDownloadOficial` em `src/main/main.ts` |

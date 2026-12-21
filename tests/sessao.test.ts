@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { permissaoConcedida, userAgentDoChrome } from '../src/main/regrasDaSessao.ts';
+import { permissaoConcedida, podeAbrirJanelaFilha, podePreencherLogin, userAgentDoChrome } from '../src/main/regrasDaSessao.ts';
 
 test('user agent do Linux é o do Chrome da versão embutida', () => {
   assert.equal(
@@ -47,7 +47,27 @@ test('origem inválida é negada sem lançar erro', () => {
   assert.equal(permissaoConcedida('fullscreen', 'não é url', origens), false);
 });
 
-import { podePreencherLogin } from '../src/main/regrasDaSessao.ts';
+const baseDaAjuda = 'https://erp.exemplo.com.br/mge/';
+
+test('janela filha abre na própria base, em about:blank e no login da Central de Ajuda', () => {
+  assert.equal(podeAbrirJanelaFilha('https://erp.exemplo.com.br/mge/system.jsp', baseDaAjuda), true);
+  assert.equal(podeAbrirJanelaFilha('about:blank', baseDaAjuda), true);
+  assert.equal(podeAbrirJanelaFilha('', baseDaAjuda), true);
+  assert.equal(podeAbrirJanelaFilha('https://ajuda.sankhya.com.br/auth/v3/signin', baseDaAjuda), true);
+  assert.equal(podeAbrirJanelaFilha('https://login.sankhya.com.br/', baseDaAjuda), true);
+  assert.equal(podeAbrirJanelaFilha('https://sankhya.zendesk.com/auth/v2/login/continue_with_sso_tracking', baseDaAjuda), true);
+  assert.equal(podeAbrirJanelaFilha('https://central-ajuda-pass-sso.servicedesk.snk.services/login', baseDaAjuda), true);
+  assert.equal(podeAbrirJanelaFilha('https://pass.snk.services/realms/sankhya-pass', baseDaAjuda), true);
+});
+
+test('janela filha recusa outro site, http disfarçado e host parecido', () => {
+  assert.equal(podeAbrirJanelaFilha('https://exemplo.com/login', baseDaAjuda), false);
+  assert.equal(podeAbrirJanelaFilha('http://ajuda.sankhya.com.br/hc/pt-br', baseDaAjuda), false);
+  assert.equal(podeAbrirJanelaFilha('https://sankhya.com.br.evil.com/', baseDaAjuda), false);
+  assert.equal(podeAbrirJanelaFilha('https://naosankhya.com.br/', baseDaAjuda), false);
+  assert.equal(podeAbrirJanelaFilha('javascript:alert(1)', baseDaAjuda), false);
+  assert.equal(podeAbrirJanelaFilha('lixo', baseDaAjuda), false);
+});
 
 test('preenche o login só na origem e no caminho da base', () => {
   const base = 'https://erp.exemplo.com.br/mge/';
