@@ -10,6 +10,8 @@ seguem [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-21
+
 ### Correções
 
 - A Central de Ajuda abre a janela de login do Sankhya Pass ou do Sankhya ID no próprio

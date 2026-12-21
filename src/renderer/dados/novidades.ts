@@ -32,6 +32,22 @@ export type VersaoComNovidades = {
 
 export const NOVIDADES: readonly VersaoComNovidades[] = [
   {
+    versao: '1.3.3',
+    data: '2026-12-21',
+    secoes: [
+      {
+        titulo: 'Correções',
+        itens: [
+          {
+            icone: 'guia',
+            titulo: 'Central de Ajuda',
+            texto: 'O login do Sankhya Pass ou do Sankhya ID abre no próprio aplicativo, sem pedir para liberar pop-up.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     versao: '1.3.2',
     data: '2026-12-18',
     secoes: [
