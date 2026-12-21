@@ -33,6 +33,40 @@ export function permissaoConcedida(permissao: string, origemQuePede: string, ori
 }
 
 /**
+ * Hosts do login da Central de Ajuda (Sankhya Pass, Sankhya ID e o SSO do Zendesk).
+ * A janela precisa continuar ligada à guia: mandar ao navegador do sistema faz o
+ * `window.open` voltar nulo e o Om trata como pop-up bloqueado.
+ */
+const HOSTS_DO_LOGIN_DA_AJUDA = ['sankhya.com.br', 'zendesk.com', 'snk.services'] as const;
+
+function hostEhOuSubdominio(hostname: string, dominio: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === dominio || host.endsWith(`.${dominio}`);
+}
+
+function ehUrlDoLoginDaAjuda(url: URL): boolean {
+  return url.protocol === 'https:' && HOSTS_DO_LOGIN_DA_AJUDA.some((dominio) => hostEhOuSubdominio(url.hostname, dominio));
+}
+
+/**
+ * Janela filha da guia: mesma origem da base, `about:blank` (o Om abre e depois navega)
+ * ou o login da Central de Ajuda. O restante continua no navegador do sistema.
+ */
+export function podeAbrirJanelaFilha(url: string, urlDaBase: string): boolean {
+  if (url === '' || url === 'about:blank') return true;
+  let alvo: URL;
+  let base: URL;
+  try {
+    alvo = new URL(url);
+    base = new URL(urlDaBase);
+  } catch {
+    return false;
+  }
+  if (alvo.protocol === 'about:' && alvo.pathname === 'blank') return true;
+  return alvo.origin === base.origin || ehUrlDoLoginDaAjuda(alvo);
+}
+
+/**
  * A senha só vai para a página da base: mesma origem (esquema, host e porta) e caminho
  * dentro do caminho da base (`/mge/`). Redirecionamento para outro lugar não recebe senha.
  */

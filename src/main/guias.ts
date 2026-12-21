@@ -13,6 +13,7 @@ import {
 } from './erroDeCarga.ts';
 import { registrar } from './log.ts';
 import { ALTURA_DA_MOLDURA } from './moldura.ts';
+import { podeAbrirJanelaFilha } from './regrasDaSessao.ts';
 import { particaoDoPerfil, prepararSessaoDoPerfil, prepararSessaoTemporaria } from './sessao.ts';
 
 /** Alinhada a `--altura-barra` / overlay da moldura. */
@@ -177,18 +178,18 @@ export class GerenciadorDeGuias {
     return guia.view.webContents.loadURL(url);
   }
 
-  /** Mesma origem da base fica na guia; o resto (http/https) abre no navegador do sistema. */
+  /**
+   * Mesma origem da base fica na guia. Login da Central de Ajuda abre janela filha, com
+   * abridor, para o Om concluir o Sankhya Pass ou o Sankhya ID. O resto (http/https) vai
+   * ao navegador do sistema.
+   */
   private configurarNavegacao(guia: Guia, urlDaBase: string): void {
     const wc = guia.view.webContents;
     const daBase = (url: string) => origem(url) === origem(urlDaBase);
     const abrirFora = (url: string) => {
       if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
     };
-    wc.setWindowOpenHandler(({ url }) => {
-      if (daBase(url)) return { action: 'allow' };
-      abrirFora(url);
-      return { action: 'deny' };
-    });
+    this.permitirJanelasDaGuia(wc, urlDaBase);
     wc.on('will-navigate', (evento, url) => {
       if (ehPaginaDeErroDeCarga(url) || daBase(url)) return;
       evento.preventDefault();
@@ -223,6 +224,30 @@ export class GerenciadorDeGuias {
       if (tipo === 'ignorada') return;
       this.mostrarErroDeCarga(guia, tipo);
     });
+  }
+
+  /** Pop-up da guia ou de outra janela filha: login da ajuda fica no app; o resto abre fora. */
+  private permitirJanelasDaGuia(wc: Electron.WebContents, urlDaBase: string): void {
+    wc.setWindowOpenHandler(({ url }) => {
+      if (podeAbrirJanelaFilha(url, urlDaBase)) {
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            parent: this.janela,
+            autoHideMenuBar: true,
+            webPreferences: {
+              session: wc.session,
+              sandbox: true,
+              contextIsolation: true,
+              nodeIntegration: false,
+            },
+          },
+        };
+      }
+      if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+      return { action: 'deny' };
+    });
+    wc.on('did-create-window', (filha) => this.permitirJanelasDaGuia(filha.webContents, urlDaBase));
   }
 
   private mostrarErroDeCarga(guia: Guia, tipo: TipoDeFalhaDeCarga, statusHttp?: number): void {

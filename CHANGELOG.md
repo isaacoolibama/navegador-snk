@@ -10,6 +10,11 @@ seguem [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Correções
+
+- A Central de Ajuda abre a janela de login do Sankhya Pass ou do Sankhya ID no próprio
+  aplicativo. Antes o Om recebia a janela bloqueada e o acesso não seguia.
+
 ## [1.3.2] - 2026-12-18
 
 - Electron atualizado para a versão 45.8.2, com Chromium 156.0.8078.159.
