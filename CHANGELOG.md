@@ -10,6 +10,10 @@ seguem [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-30
+
+- Electron atualizado para a versão 45.8.3, com Chromium 156.0.8078.159.
+
 ## [1.3.3] - 2026-12-21
 
 ### Correções
